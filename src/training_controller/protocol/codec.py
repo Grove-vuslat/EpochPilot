@@ -92,7 +92,11 @@ class EventDecoder:
                 raise ProtocolError(ERROR_PROTOCOL, "message exceeds 1 MiB limit")
             if not line.strip():
                 continue
-            events.append(self._decode_line(line.strip()))
+            try:
+                events.append(self._decode_line(line.strip()))
+            except ProtocolError as exc:
+                exc.pending_events = events
+                raise
         return events
 
     def finish(self) -> list[Event]:

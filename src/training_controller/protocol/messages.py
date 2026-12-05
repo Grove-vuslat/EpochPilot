@@ -48,6 +48,7 @@ class ProtocolError(Exception):
         self.code = code
         self.message = message
         self.details = details or {}
+        self.pending_events: list[Any] = []
         super().__init__(f"{code}: {message}")
 
 
