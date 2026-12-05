@@ -7,15 +7,20 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QComboBox,
+    QDialog,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -24,11 +29,23 @@ from training_controller.domain.models import Run
 from training_controller.domain.states import RunState
 from training_controller.protocol.messages import ERROR_HEARTBEAT_TIMEOUT
 from training_controller.services.run_service import RunService, RunServiceError
-from training_controller.services.scheduler import ScheduleService
+from training_controller.services.scheduler import ScheduleService, ScheduleServiceError
 from training_controller.ui.config_panel import ConfigPanel
 from training_controller.ui.dashboard import STATE_TEXT, Dashboard
+from training_controller.ui.schedule_dialog import ScheduleDialog
 
 LOG_MAX_BLOCKS = 5000
+
+SCHEDULE_STATUS_TEXT = {
+    "pending": "待执行",
+    "running": "执行中",
+    "succeeded": "成功",
+    "skipped": "跳过",
+    "failed": "失败",
+    "missed": "错过",
+    "cancelled": "已取消",
+}
+SCHEDULE_KIND_TEXT = {"start": "开始", "stop": "停止"}
 
 
 class MainWindow(QMainWindow):
@@ -76,6 +93,8 @@ class MainWindow(QMainWindow):
         history_row.addStretch(1)
         right_layout.addLayout(history_row)
         right_layout.addWidget(self.dashboard, 3)
+        if schedule_service is not None:
+            right_layout.addWidget(self._build_schedule_box(), 2)
 
         log_box = QGroupBox("原始日志")
         log_layout = QVBoxLayout(log_box)
@@ -105,8 +124,11 @@ class MainWindow(QMainWindow):
         self.run_service.error_occurred.connect(self._on_error)
         self.run_service.log_received.connect(self._on_log)
         self.run_service.stop_timeout.connect(self._on_stop_timeout)
+        if self.schedule_service is not None:
+            self.schedule_service.schedule_changed.connect(self._on_schedule_changed)
 
         self.refresh_history()
+        self.refresh_schedules()
         self._refresh_dashboard()
         self.dashboard.set_estimate(None)
 
@@ -242,6 +264,110 @@ class MainWindow(QMainWindow):
         self.dashboard.show_unresponsive("停止超时：进程未在限定时间内退出。可继续等待，或确认后强制终止。")
         self.dashboard.show_force()
         self._append_log(run_id, "[warning] stop timed out; explicit force termination requires confirmation\n")
+
+    # --- schedules --------------------------------------------------------
+
+    def _build_schedule_box(self) -> QGroupBox:
+        box = QGroupBox("定时任务（一次性）")
+        self.next_trigger_label = QLabel("下一次触发: 无")
+        self.schedule_table = QTableWidget(0, 4)
+        self.schedule_table.setHorizontalHeaderLabels(["类型", "计划时间(本地)", "状态", "结果"])
+        self.schedule_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.schedule_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.schedule_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        header = self.schedule_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        self.schedule_table.setMinimumHeight(140)
+
+        self.new_schedule_button = QPushButton("新建定时任务…")
+        self.cancel_schedule_button = QPushButton("取消选中任务")
+        self.new_schedule_button.clicked.connect(self._on_new_schedule)
+        self.cancel_schedule_button.clicked.connect(self._on_cancel_schedule)
+
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.new_schedule_button)
+        buttons.addWidget(self.cancel_schedule_button)
+        buttons.addStretch(1)
+
+        layout = QVBoxLayout(box)
+        layout.addWidget(self.next_trigger_label)
+        layout.addWidget(self.schedule_table, 1)
+        layout.addLayout(buttons)
+        return box
+
+    def refresh_schedules(self) -> None:
+        if self.schedule_service is None or getattr(self, "schedule_table", None) is None:
+            return
+        schedules = self.schedule_service.schedules.list_all()
+        selected = self._selected_schedule_id()
+        self.schedule_table.setRowCount(len(schedules))
+        for row, schedule in enumerate(schedules):
+            kind_item = QTableWidgetItem(SCHEDULE_KIND_TEXT.get(schedule.kind, schedule.kind))
+            kind_item.setData(Qt.ItemDataRole.UserRole, schedule.id)
+            when_item = QTableWidgetItem(schedule.run_at.astimezone().strftime("%m-%d %H:%M:%S"))
+            status_item = QTableWidgetItem(SCHEDULE_STATUS_TEXT.get(schedule.status, schedule.status))
+            result_item = QTableWidgetItem(schedule.result_message or "")
+            self.schedule_table.setItem(row, 0, kind_item)
+            self.schedule_table.setItem(row, 1, when_item)
+            self.schedule_table.setItem(row, 2, status_item)
+            self.schedule_table.setItem(row, 3, result_item)
+        if selected is not None:
+            for row in range(self.schedule_table.rowCount()):
+                if self.schedule_table.item(row, 0).data(Qt.ItemDataRole.UserRole) == selected:
+                    self.schedule_table.selectRow(row)
+                    break
+
+        pending = [schedule for schedule in schedules if schedule.status == "pending"]
+        if pending:
+            next_run = min(pending, key=lambda schedule: schedule.run_at)
+            self.next_trigger_label.setText(
+                f"下一次触发: {next_run.run_at.astimezone().strftime('%m-%d %H:%M:%S')}"
+                f"（{SCHEDULE_KIND_TEXT.get(next_run.kind, next_run.kind)}）"
+            )
+        else:
+            self.next_trigger_label.setText("下一次触发: 无")
+
+    def _selected_schedule_id(self) -> str | None:
+        table = getattr(self, "schedule_table", None)
+        if table is None or table.currentRow() < 0:
+            return None
+        item = table.item(table.currentRow(), 0)
+        return None if item is None else item.data(Qt.ItemDataRole.UserRole)
+
+    def _on_schedule_changed(self, schedule_id: str, schedule) -> None:
+        self.refresh_schedules()
+
+    def _on_new_schedule(self) -> None:
+        if self.schedule_service is None:
+            return
+        jobs = self.run_service.jobs.list_all()
+        if not jobs:
+            self._show_error("请先创建并运行一个训练任务，再添加定时任务")
+            return
+        dialog = ScheduleDialog(jobs, parent=self)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.created_schedule is None:
+            return
+        try:
+            self.schedule_service.create(dialog.created_schedule)
+        except ScheduleServiceError as exc:
+            self._show_error(str(exc))
+        self.refresh_schedules()
+
+    def _on_cancel_schedule(self) -> None:
+        if self.schedule_service is None:
+            return
+        schedule_id = self._selected_schedule_id()
+        if schedule_id is None:
+            self._show_error("请先在列表中选择一个待执行的定时任务")
+            return
+        try:
+            self.schedule_service.cancel(schedule_id)
+        except ScheduleServiceError as exc:
+            self._show_error(str(exc))
+        self.refresh_schedules()
 
     # --- history ----------------------------------------------------------
 

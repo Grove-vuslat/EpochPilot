@@ -204,7 +204,6 @@ class ConfigPanel(QWidget):
         button.setFixedWidth(28)
         button.clicked.connect(handler)
         layout.addWidget(button)
-        row.edit = edit  # type: ignore[attr-defined]
         return row
 
     def _browse_interpreter(self) -> None:
