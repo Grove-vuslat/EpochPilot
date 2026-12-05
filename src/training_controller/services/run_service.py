@@ -181,6 +181,11 @@ class RunService(QObject):
     def estimate(self, run_id: str) -> Estimate | None:
         return self.estimator.estimate(run_id)
 
+    def active_run(self) -> Run | None:
+        if self._active is None:
+            return None
+        return self.runs.get(self._active.run_id)
+
     def force_terminate(self, run_id: str) -> None:
         """Forced kill, allowed only after explicit user or pre-authorized schedule consent."""
         active = self._require_active(run_id)
