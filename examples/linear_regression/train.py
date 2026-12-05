@@ -17,6 +17,7 @@ import json
 import math
 import random
 import sys
+import time
 from pathlib import Path
 
 _REPO_SDK = Path(__file__).resolve().parents[2] / "sdk" / "python"
@@ -72,6 +73,7 @@ class Trainer:
         self.total_steps = config.max_steps or config.epochs * self.steps_per_epoch
         every = config.extra.get("checkpoint_every", DEFAULT_CHECKPOINT_EVERY)
         self.checkpoint_every = int(every) if int(every) > 0 else DEFAULT_CHECKPOINT_EVERY
+        self.step_delay = max(0.0, float(config.extra.get("step_delay", 0.0)))
         if config.resume_from:
             self.load(config.resume_from)
 
@@ -106,6 +108,8 @@ class Trainer:
         self.weight += self.velocity_weight
         self.bias += self.velocity_bias
         self.step += 1
+        if self.step_delay:
+            time.sleep(self.step_delay)
         return loss
 
     # --- checkpoints ------------------------------------------------------

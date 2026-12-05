@@ -141,7 +141,7 @@ class EventDecoder:
         if event.run_id is not None and self._run_id is not None and event.run_id != self._run_id:
             raise ProtocolError(
                 ERROR_PROTOCOL,
-                "event belongs to a different run",
+                f"ignored late event from a different run {event.run_id!r}; expected {self._run_id!r}",
                 {"expected_run_id": self._run_id, "received_run_id": event.run_id},
             )
 

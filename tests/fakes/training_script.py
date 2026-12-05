@@ -187,7 +187,9 @@ def main() -> None:
         _emit(
             "heartbeat",
             {"state": "running", "global_step": 0},
-            run_id_override="00000000-0000-4000-8000-000000000000",
+            run_id_override=os.environ.get(
+                "FAKE_SPOOF_RUN_ID", "00000000-0000-4000-8000-000000000000"
+            ),
         )
 
     threading.Thread(target=_heartbeat_loop, daemon=True).start()

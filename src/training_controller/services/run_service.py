@@ -84,6 +84,7 @@ class RunService(QObject):
     estimate_changed = Signal(str, object)
     log_received = Signal(str, str)
     stop_timeout = Signal(str)
+    run_session_closed = Signal(str)
 
     def __init__(
         self,
@@ -264,7 +265,11 @@ class RunService(QObject):
         if active is None or active.run_id != run_id:
             return
         if event.run_id is not None and event.run_id != run_id:
-            self._emit_error(run_id, ERROR_PROTOCOL, "event from a different run was ignored")
+            self._emit_error(
+                run_id,
+                ERROR_PROTOCOL,
+                f"ignored late event for run {event.run_id!r}; active run is {run_id!r}",
+            )
             return
 
         self.protocol.append(run_id, "in", event.seq, event.model_dump(mode="json"))
@@ -298,6 +303,7 @@ class RunService(QObject):
             active.session.dispose()
         finally:
             self._active = None
+            self.run_session_closed.emit(run_id)
 
     def _on_transport_error(self, run_id: str, message: str) -> None:
         code, separator, text = message.partition(": ")

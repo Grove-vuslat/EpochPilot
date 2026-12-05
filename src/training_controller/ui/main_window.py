@@ -124,6 +124,7 @@ class MainWindow(QMainWindow):
         self.run_service.error_occurred.connect(self._on_error)
         self.run_service.log_received.connect(self._on_log)
         self.run_service.stop_timeout.connect(self._on_stop_timeout)
+        self.run_service.run_session_closed.connect(self._on_session_closed)
         if self.schedule_service is not None:
             self.schedule_service.schedule_changed.connect(self._on_schedule_changed)
 
@@ -200,11 +201,25 @@ class MainWindow(QMainWindow):
         self._append_log(run_id, f"[state] {STATE_TEXT.get(state, state.value)}\n")
         if state not in (RunState.PAUSED, RunState.STOPPING):
             self.dashboard.clear_unresponsive()
+        if run_id == self._viewed_run_id and state in (
+            RunState.RUNNING,
+            RunState.RESUMING,
+            RunState.PAUSED,
+            RunState.STOPPING,
+        ):
+            self.dashboard.set_estimate(
+                self.run_service.estimate(run_id),
+                paused=state in (RunState.PAUSED, RunState.STOPPING),
+            )
         self.refresh_history()
         self._refresh_dashboard()
 
     def _on_run_finished(self, run_id: str, state: RunState) -> None:
         self._append_log(run_id, f"[finished] {STATE_TEXT.get(state, state.value)}\n")
+        self.refresh_history()
+        self._refresh_dashboard()
+
+    def _on_session_closed(self, run_id: str) -> None:
         self.refresh_history()
         self._refresh_dashboard()
 
