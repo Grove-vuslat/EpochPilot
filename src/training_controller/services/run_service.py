@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +34,7 @@ from training_controller.protocol.messages import (
     Command,
     Event,
 )
+from training_controller.services.estimator import Estimate, ProgressSample, TimeEstimator
 from training_controller.storage.database import Database, utc_now
 from training_controller.storage.repositories import (
     CheckpointRepository,
@@ -79,6 +81,7 @@ class RunService(QObject):
     checkpoint_changed = Signal(str, object)
     metric_received = Signal(str, int, object)
     progress_received = Signal(str, object)
+    estimate_changed = Signal(str, object)
     log_received = Signal(str, str)
     stop_timeout = Signal(str)
 
@@ -89,6 +92,8 @@ class RunService(QObject):
         session_factory: Callable[[str], ProcessSession] | None = None,
         stop_timeout_ms: int = STOP_TIMEOUT_MS,
         clock: Callable[[], datetime] = utc_now,
+        estimator: TimeEstimator | None = None,
+        monotonic: Callable[[], float] = time.monotonic,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -98,9 +103,11 @@ class RunService(QObject):
         self.metrics = MetricRepository(db)
         self.checkpoints = CheckpointRepository(db)
         self.protocol = ProtocolLogRepository(db)
+        self.estimator = estimator or TimeEstimator(clock=clock)
         self._session_factory = session_factory or (lambda run_id: ProcessSession(run_id))
         self._stop_timeout_ms = stop_timeout_ms
         self._clock = clock
+        self._monotonic = monotonic
         self._active: _ActiveRun | None = None
         self._seq: dict[str, int] = {}
         self._pending: dict[str, str] = {}
@@ -170,6 +177,9 @@ class RunService(QObject):
         self._send(run_id, "stop", {"reason": reason})
         if self._stop_timeout_ms > 0:
             active.stop_timer.start(self._stop_timeout_ms)
+
+    def estimate(self, run_id: str) -> Estimate | None:
+        return self.estimator.estimate(run_id)
 
     def force_terminate(self, run_id: str) -> None:
         """Forced kill, allowed only after explicit user or pre-authorized schedule consent."""
@@ -354,19 +364,31 @@ class RunService(QObject):
             return
         payload = event.payload
         global_step = int(payload["global_step"])
-        self.metrics.add_many(
+        inserted = self.metrics.add_many(
             run_id,
             global_step,
             payload["metrics"],
             epoch=payload.get("epoch"),
             recorded_at=self._clock(),
         )
-        self.metric_received.emit(run_id, global_step, dict(payload["metrics"]))
+        if inserted:
+            self.metric_received.emit(run_id, global_step, dict(payload["metrics"]))
 
     def _handle_progress(self, run_id: str, event: Event) -> None:
         if not self._accept_self_event(run_id):
             return
-        self.progress_received.emit(run_id, dict(event.payload))
+        payload = dict(event.payload)
+        self.progress_received.emit(run_id, payload)
+        total_steps = payload.get("total_steps")
+        sample = ProgressSample(
+            run_id=run_id,
+            global_step=int(payload["global_step"]),
+            total_steps=int(total_steps) if total_steps is not None else None,
+            monotonic=self._monotonic(),
+            epoch=payload.get("epoch"),
+            total_epochs=payload.get("total_epochs"),
+        )
+        self.estimate_changed.emit(run_id, self.estimator.observe(sample))
 
     def _handle_checkpoint(self, run_id: str, event: Event) -> None:
         if not self._accept_self_event(run_id):
@@ -480,6 +502,7 @@ class RunService(QObject):
         else:
             self.runs.update_state(run_id, next_state, exit_reason=exit_reason, ended_at=ended_at)
 
+        self._sync_estimator(run_id, next_state)
         self.run_state_changed.emit(run_id, next_state)
         if is_terminal(next_state):
             self._stop_stop_timer(run_id)
@@ -502,6 +525,7 @@ class RunService(QObject):
                 exit_reason=exit_reason or f"{code}: {message}",
                 ended_at=self._clock(),
             )
+            self.estimator.mark_paused(run_id)
             self.run_state_changed.emit(run_id, updated.state)
             self._stop_stop_timer(run_id)
             self.run_finished.emit(run_id, RunState.FAILED)
@@ -538,6 +562,12 @@ class RunService(QObject):
     def _stop_stop_timer(self, run_id: str) -> None:
         if self._active is not None and self._active.run_id == run_id:
             self._active.stop_timer.stop()
+
+    def _sync_estimator(self, run_id: str, state: RunState) -> None:
+        if state in (RunState.RUNNING, RunState.RESUMING):
+            self.estimator.mark_resumed(run_id)
+        elif state in (RunState.PAUSED, RunState.STOPPING) or is_terminal(state):
+            self.estimator.mark_paused(run_id)
 
     def _require_active(self, run_id: str) -> _ActiveRun:
         if self._active is None or self._active.run_id != run_id:
