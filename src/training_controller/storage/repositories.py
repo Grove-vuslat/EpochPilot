@@ -150,6 +150,13 @@ class RunRepository:
         )
         return _run_from_row(row) if row else None
 
+    def list_all(self, limit: int = 200) -> list[Run]:
+        rows = self.db.query(
+            "SELECT * FROM runs ORDER BY started_at DESC, id DESC LIMIT ?",
+            (limit,),
+        )
+        return [_run_from_row(row) for row in rows]
+
     def active(self) -> Run | None:
         placeholders = ",".join("?" for _ in TERMINAL_STATE_VALUES)
         row = self.db.query_one(
