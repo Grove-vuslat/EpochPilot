@@ -1,0 +1,40 @@
+[project]
+name = "training-controller"
+version = "0.1.0"
+description = "Windows desktop controller for Python training processes over TPCP 1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6>=6.7",
+    "pyqtgraph>=0.13",
+    "pydantic>=2.7",
+    "APScheduler>=3.10,<4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-qt>=4.4",
+    "pyinstaller>=6.10",
+]
+
+[project.scripts]
+training-controller = "training_controller.app:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "sdk/python", "."]
+addopts = "-ra"
+filterwarnings = [
+    "ignore:.*asyncio.iscoroutinefunction.*:DeprecationWarning",
+]
+markers = [
+    "qt: tests that need a Qt event loop",
+    "e2e: end-to-end tests that spawn real processes",
+]
