@@ -30,9 +30,9 @@ class ScheduleDialog(QDialog):
         self.setMinimumWidth(460)
 
         self.job_combo = QComboBox()
-        for job in jobs:
+        for index, job in enumerate(jobs, start=1):
             label = job.name or job.id[:8]
-            self.job_combo.addItem(f"{label} ({job.config.script})", job.id)
+            self.job_combo.addItem(f"#{index} {label} ({job.config.script})", job.id)
         self.kind_combo = QComboBox()
         self.kind_combo.addItem("定时开始", "start")
         self.kind_combo.addItem("定时停止", "stop")

@@ -1,6 +1,6 @@
 [project]
 name = "training-controller"
-version = "0.1.0"
+version = "1.0.0"
 description = "Windows desktop controller for Python training processes over TPCP 1.0"
 requires-python = ">=3.11"
 dependencies = [

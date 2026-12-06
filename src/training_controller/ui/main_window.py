@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
@@ -33,6 +31,7 @@ from training_controller.services.scheduler import ScheduleService, ScheduleServ
 from training_controller.ui.config_panel import ConfigPanel
 from training_controller.ui.dashboard import STATE_TEXT, Dashboard
 from training_controller.ui.schedule_dialog import ScheduleDialog
+from training_controller.ui.task_list import TaskListWidget
 
 LOG_MAX_BLOCKS = 5000
 
@@ -62,6 +61,7 @@ class MainWindow(QMainWindow):
         self.resize(1200, 820)
 
         self.config_panel = ConfigPanel()
+        self.task_list = TaskListWidget()
         self.dashboard = Dashboard()
         self.chart = self.dashboard.chart
         self.start_button = self.dashboard.start_button
@@ -83,6 +83,9 @@ class MainWindow(QMainWindow):
         self._total_epochs: int | None = None
         self._last_epoch: int | None = None
         self._refreshing_history = False
+        self._loading_form = False
+        self._form_dirty = False
+        self._wire_form_dirty_tracking()
 
         right = QWidget()
         right_layout = QVBoxLayout(right)
@@ -101,8 +104,14 @@ class MainWindow(QMainWindow):
         log_layout.addWidget(self.log_view)
         right_layout.addWidget(log_box, 1)
 
+        left = QWidget()
+        left_layout = QVBoxLayout(left)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.addWidget(self.config_panel, 3)
+        left_layout.addWidget(self.task_list, 2)
+
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.addWidget(self.config_panel)
+        splitter.addWidget(left)
         splitter.addWidget(right)
         splitter.setSizes([360, 900])
         self.setCentralWidget(splitter)
@@ -114,6 +123,11 @@ class MainWindow(QMainWindow):
         self.dashboard.stop_requested.connect(self._on_stop)
         self.dashboard.force_requested.connect(self._on_force)
         self.history_combo.currentIndexChanged.connect(self._on_history_selected)
+        self.task_list.add_requested.connect(self._on_add_task)
+        self.task_list.load_requested.connect(self._on_load_task)
+        self.task_list.update_requested.connect(self._on_update_task)
+        self.task_list.delete_requested.connect(self._on_delete_task)
+        self.task_list.move_requested.connect(self._on_move_task)
 
         self.run_service.run_state_changed.connect(self._on_state_changed)
         self.run_service.run_finished.connect(self._on_run_finished)
@@ -128,6 +142,7 @@ class MainWindow(QMainWindow):
         if self.schedule_service is not None:
             self.schedule_service.schedule_changed.connect(self._on_schedule_changed)
 
+        self.refresh_tasks()
         self.refresh_history()
         self.refresh_schedules()
         self._refresh_dashboard()
@@ -136,22 +151,24 @@ class MainWindow(QMainWindow):
     # --- user intents -----------------------------------------------------
 
     def _on_start(self) -> None:
+        task = self.run_service.first_task()
+        if task is None:
+            self._show_error("任务列表为空，请先将当前配置添加为任务", modal=True)
+            return
         try:
-            config = self.config_panel.config()
-            job_id = self.run_service.create_job(config, name=self.config_panel.job_name())
-            run_id = self.run_service.start(job_id)
-        except (ValueError, RunServiceError) as exc:
+            run_id = self.run_service.start(task.id)
+        except RunServiceError as exc:
             self._show_error(str(exc), modal=True)
             return
         self._begin_view(run_id)
 
     def _on_continue(self) -> None:
-        run = self._selected_run()
-        if not self._continue_eligible(run):
-            self._show_error("当前运行没有可用的完整检查点，或训练仍在进行")
+        task = self.run_service.first_task()
+        if task is None or not self.run_service.task_continue_eligible(task.id):
+            self._show_error("当前控制任务没有可用的完整检查点，或训练仍在进行")
             return
         try:
-            run_id = self.run_service.continue_job(run.job_id)
+            run_id = self.run_service.continue_job(task.id)
         except RunServiceError as exc:
             self._show_error(str(exc))
             return
@@ -168,7 +185,11 @@ class MainWindow(QMainWindow):
 
     def _on_force(self) -> None:
         active = self.run_service.active_run()
+        task = self.run_service.first_task()
         if active is None:
+            return
+        if task is None or active.job_id != task.id:
+            self._show_error("活动训练不属于任务列表第一项，操作已拒绝")
             return
         answer = QMessageBox.question(
             self,
@@ -187,13 +208,169 @@ class MainWindow(QMainWindow):
 
     def _control(self, action) -> None:
         active = self.run_service.active_run()
+        task = self.run_service.first_task()
         if active is None:
             self._show_error("当前没有活动训练")
+            return
+        if task is None or active.job_id != task.id:
+            self._show_error("活动训练不属于任务列表第一项，操作已拒绝")
             return
         try:
             action(active.id)
         except RunServiceError as exc:
             self._show_error(str(exc))
+
+    # --- task list intents ------------------------------------------------
+
+    def _on_add_task(self) -> None:
+        try:
+            config = self.config_panel.config()
+        except ValueError as exc:
+            self._show_error(str(exc), modal=True)
+            return
+        try:
+            task_id = self.run_service.add_task(config, name=self.config_panel.job_name())
+        except RunServiceError as exc:
+            self._show_error(str(exc), modal=True)
+            return
+        self._clear_form_dirty()
+        self.refresh_tasks()
+        self.task_list.select_task(task_id)
+        self._refresh_dashboard()
+
+    def _on_load_task(self, task_id: str) -> None:
+        task = self._find_task(task_id)
+        if task is None:
+            self._show_error("任务已不在当前任务列表中")
+            return
+        if not self._confirm_discard_changes():
+            return
+        self._load_task_into_form(task)
+
+    def _on_update_task(self, task_id: str) -> None:
+        if self._find_task(task_id) is None:
+            self._show_error("任务已不在当前任务列表中")
+            return
+        try:
+            config = self.config_panel.config()
+        except ValueError as exc:
+            self._show_error(str(exc), modal=True)
+            return
+        try:
+            self.run_service.update_task(
+                task_id,
+                config,
+                name=self.config_panel.job_name(),
+            )
+        except RunServiceError as exc:
+            self._show_error(str(exc))
+            return
+        self._clear_form_dirty()
+        self.refresh_tasks()
+        self.task_list.select_task(task_id)
+        self._refresh_dashboard()
+
+    def _on_delete_task(self, task_id: str) -> None:
+        task = self._find_task(task_id)
+        if task is None:
+            self._show_error("任务已不在当前任务列表中")
+            return
+        answer = QMessageBox.question(
+            self,
+            "删除任务",
+            f"删除“{task.name}”只会从任务列表移除，历史运行和检查点仍会保留。确定删除？",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.run_service.remove_task(task_id)
+        except RunServiceError as exc:
+            self._show_error(str(exc))
+            return
+        self.refresh_tasks()
+        self._refresh_dashboard()
+
+    def _on_move_task(self, task_id: str, offset: int) -> None:
+        try:
+            self.run_service.move_task(task_id, offset)
+        except RunServiceError as exc:
+            self._show_error(str(exc))
+            return
+        self.refresh_tasks()
+        self.task_list.select_task(task_id)
+        self._refresh_dashboard()
+
+    def _find_task(self, task_id: str):
+        return next(
+            (task for task in self.run_service.list_tasks() if task.id == task_id),
+            None,
+        )
+
+    def _load_task_into_form(self, task) -> None:
+        self._loading_form = True
+        try:
+            self.config_panel.load_config(task.config)
+            self.config_panel.name_edit.setText(task.name)
+        finally:
+            self._loading_form = False
+        self._clear_form_dirty()
+
+    def _wire_form_dirty_tracking(self) -> None:
+        panel = self.config_panel
+        for signal in (
+            panel.name_edit.textEdited,
+            panel.interpreter_edit.textEdited,
+            panel.script_edit.textEdited,
+            panel.working_dir_edit.textEdited,
+            panel.learning_rate_spin.valueChanged,
+            panel.loss_combo.currentTextChanged,
+            panel.batch_size_spin.valueChanged,
+            panel.epochs_spin.valueChanged,
+            panel.max_steps_check.toggled,
+            panel.max_steps_spin.valueChanged,
+            panel.seed_edit.textEdited,
+            panel.extra_edit.textChanged,
+        ):
+            signal.connect(self._mark_form_dirty)
+
+    def _mark_form_dirty(self, *_args) -> None:
+        if not self._loading_form:
+            self._form_dirty = True
+
+    def _clear_form_dirty(self) -> None:
+        self._form_dirty = False
+
+    def _confirm_discard_changes(self) -> bool:
+        if not self._form_dirty:
+            return True
+        answer = QMessageBox.question(
+            self,
+            "放弃未保存修改",
+            "当前表单有未保存修改，载入任务将放弃这些修改。是否继续？",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def refresh_tasks(self) -> None:
+        tasks = self.run_service.list_tasks()
+        statuses: dict[str, str] = {}
+        for task in tasks:
+            latest = self.run_service.runs.latest_by_job(task.id)
+            statuses[task.id] = (
+                STATE_TEXT.get(latest.state, latest.state.value) if latest is not None else "未运行"
+            )
+        active = self.run_service.active_run()
+        self.task_list.set_tasks(
+            tasks,
+            statuses=statuses,
+            active_task_id=active.job_id if active is not None else None,
+            order_locked=active is not None,
+        )
+        first = tasks[0] if tasks else None
+        self.dashboard.set_target(first.name if first is not None else None)
 
     # --- service signals --------------------------------------------------
 
@@ -212,15 +389,18 @@ class MainWindow(QMainWindow):
                 paused=state in (RunState.PAUSED, RunState.STOPPING),
             )
         self.refresh_history()
+        self.refresh_tasks()
         self._refresh_dashboard()
 
     def _on_run_finished(self, run_id: str, state: RunState) -> None:
         self._append_log(run_id, f"[finished] {STATE_TEXT.get(state, state.value)}\n")
         self.refresh_history()
+        self.refresh_tasks()
         self._refresh_dashboard()
 
     def _on_session_closed(self, run_id: str) -> None:
         self.refresh_history()
+        self.refresh_tasks()
         self._refresh_dashboard()
 
     def _on_metric(self, run_id: str, step: int, metrics: dict) -> None:
@@ -353,14 +533,20 @@ class MainWindow(QMainWindow):
         return None if item is None else item.data(Qt.ItemDataRole.UserRole)
 
     def _on_schedule_changed(self, schedule_id: str, schedule) -> None:
+        if schedule is not None and schedule.kind == "start" and schedule.status == "succeeded":
+            active = self.run_service.active_run()
+            if active is not None and active.job_id == schedule.job_id:
+                self._begin_view(active.id)
         self.refresh_schedules()
+        self.refresh_tasks()
+        self._refresh_dashboard()
 
     def _on_new_schedule(self) -> None:
         if self.schedule_service is None:
             return
-        jobs = self.run_service.jobs.list_all()
+        jobs = self.run_service.list_tasks()
         if not jobs:
-            self._show_error("请先创建并运行一个训练任务，再添加定时任务")
+            self._show_error("请先在左侧任务列表中添加任务")
             return
         dialog = ScheduleDialog(jobs, parent=self)
         if dialog.exec() != QDialog.DialogCode.Accepted or dialog.created_schedule is None:
@@ -455,32 +641,33 @@ class MainWindow(QMainWindow):
                 self._refreshing_history = False
         self._refresh_dashboard()
 
-    def _selected_run(self) -> Run | None:
-        run_id = self.history_combo.currentData()
-        if not run_id:
-            return None
-        return self.run_service.runs.get(run_id)
-
-    def _continue_eligible(self, run: Run | None) -> bool:
-        if run is None or self.run_service.active_run() is not None:
-            return False
-        if run.state not in (RunState.STOPPED, RunState.COMPLETED):
-            return False
-        checkpoint = self.run_service.checkpoints.latest_complete_for_job(run.job_id)
-        if checkpoint is None:
-            return False
-        path = Path(checkpoint.path)
-        return path.is_absolute() and path.exists()
-
     def _refresh_dashboard(self) -> None:
         active = self.run_service.active_run()
-        selected = self._selected_run()
-        state = active.state if active is not None else (selected.state if selected is not None else None)
+        task = self.run_service.first_task()
+        state = active.state if active is not None else None
+        can_continue = (
+            task is not None and self.run_service.task_continue_eligible(task.id)
+        )
         self.dashboard.set_state(
             state,
-            has_config=True,
-            can_continue=self._continue_eligible(selected),
+            has_config=task is not None,
+            can_continue=can_continue,
+            session_active=active is not None,
         )
+        self.dashboard.set_target(task.name if task is not None else None)
+        self._update_view_notice(task)
+
+    def _update_view_notice(self, task) -> None:
+        if task is None:
+            self.dashboard.set_view_notice("任务列表为空；训练按钮不可用")
+            return
+        viewed = self.run_service.runs.get(self._viewed_run_id) if self._viewed_run_id else None
+        if viewed is not None and viewed.job_id != task.id:
+            self.dashboard.set_view_notice(
+                f"正在查看历史运行；训练按钮仍控制 #1 {task.name}"
+            )
+        else:
+            self.dashboard.set_view_notice(None)
 
     # --- helpers ----------------------------------------------------------
 

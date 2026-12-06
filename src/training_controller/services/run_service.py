@@ -25,6 +25,7 @@ from training_controller.protocol.messages import (
     ERROR_CHECKPOINT_NOT_FOUND,
     ERROR_HEARTBEAT_TIMEOUT,
     ERROR_INTERNAL,
+    ERROR_INVALID_CONFIG,
     ERROR_INVALID_STATE,
     ERROR_PROTOCOL,
     ERROR_TRAINING_ERROR,
@@ -42,6 +43,8 @@ from training_controller.storage.repositories import (
     MetricRepository,
     ProtocolLogRepository,
     RunRepository,
+    ScheduleRepository,
+    TaskRepository,
 )
 
 STOP_TIMEOUT_MS = 60_000
@@ -104,6 +107,8 @@ class RunService(QObject):
         self.metrics = MetricRepository(db)
         self.checkpoints = CheckpointRepository(db)
         self.protocol = ProtocolLogRepository(db)
+        self.tasks = TaskRepository(db)
+        self.schedules = ScheduleRepository(db)
         self.estimator = estimator or TimeEstimator(clock=clock)
         self._session_factory = session_factory or (lambda run_id: ProcessSession(run_id))
         self._stop_timeout_ms = stop_timeout_ms
@@ -123,11 +128,107 @@ class RunService(QObject):
         self.jobs.create(job)
         return job.id
 
+    def add_task(self, config: JobConfig, name: str | None = None) -> str:
+        job = Job(
+            name=name if name is not None else (Path(config.script).stem or "task"),
+            config=config,
+        )
+        self.tasks.create(job)
+        return job.id
+
+    def list_tasks(self) -> list[Job]:
+        return self.tasks.list_all()
+
+    def first_task(self) -> Job | None:
+        tasks = self.tasks.list_all()
+        return tasks[0] if tasks else None
+
+    def task_exists(self, task_id: str) -> bool:
+        return self.tasks.contains(task_id)
+
+    def update_task(
+        self,
+        task_id: str,
+        config: JobConfig,
+        name: str | None = None,
+    ) -> Job:
+        task = self.tasks.get(task_id)
+        if task is None:
+            raise RunServiceError(
+                ERROR_INVALID_CONFIG,
+                f"task {task_id!r} is not in the current task list",
+            )
+        if self._active is not None and self._active.job_id == task_id:
+            raise RunServiceError(
+                ERROR_INVALID_STATE,
+                "cannot update the active task while its session is open",
+            )
+        return self.tasks.update(
+            task_id,
+            name=name if name is not None else task.name,
+            config=config,
+        )
+
+    def remove_task(self, task_id: str) -> None:
+        if not self.tasks.contains(task_id):
+            raise RunServiceError(
+                ERROR_INVALID_CONFIG,
+                f"task {task_id!r} is not in the current task list",
+            )
+        if self._active is not None and self._active.job_id == task_id:
+            raise RunServiceError(
+                ERROR_INVALID_STATE,
+                "cannot remove the active task while its session is open",
+            )
+        if self.tasks.has_pending_schedule(task_id):
+            raise RunServiceError(
+                ERROR_INVALID_STATE,
+                "cancel pending schedules for this task before removing it",
+            )
+        self.tasks.remove(task_id)
+
+    def move_task(self, task_id: str, offset: int) -> list[Job]:
+        self._require_order_unlocked()
+        if not self.tasks.contains(task_id):
+            raise RunServiceError(
+                ERROR_INVALID_CONFIG,
+                f"task {task_id!r} is not in the current task list",
+            )
+        try:
+            return self.tasks.move(task_id, offset)
+        except IndexError:
+            raise RunServiceError(
+                ERROR_INVALID_STATE,
+                "task cannot move beyond the list boundary",
+            ) from None
+
+    def promote_task(self, task_id: str) -> list[Job]:
+        self._require_order_unlocked()
+        if not self.tasks.contains(task_id):
+            raise RunServiceError(
+                ERROR_INVALID_CONFIG,
+                f"task {task_id!r} is not in the current task list",
+            )
+        return self.tasks.promote(task_id)
+
+    def task_continue_eligible(self, task_id: str) -> bool:
+        if self._active is not None or not self.tasks.contains(task_id):
+            return False
+        latest = self.runs.latest_by_job(task_id)
+        if latest is None or latest.state not in (RunState.STOPPED, RunState.COMPLETED):
+            return False
+        checkpoint = self.checkpoints.latest_complete_for_job(task_id)
+        if checkpoint is None:
+            return False
+        path = Path(checkpoint.path)
+        return path.is_absolute() and path.exists()
+
     def start(self, job_id: str) -> str:
         job = self.jobs.get(job_id)
         if job is None:
             raise RunServiceError(ERROR_INVALID_STATE, f"unknown job {job_id!r}")
         self._require_no_active_run()
+        self._require_first_task(job_id)
         return self._start_run(job, resume_checkpoint=None)
 
     def continue_job(self, job_id: str) -> str:
@@ -135,6 +236,7 @@ class RunService(QObject):
         if job is None:
             raise RunServiceError(ERROR_INVALID_STATE, f"unknown job {job_id!r}")
         self._require_no_active_run()
+        self._require_first_task(job_id)
         checkpoint = self.checkpoints.latest_complete_for_job(job_id)
         if checkpoint is None:
             raise RunServiceError(
@@ -216,6 +318,22 @@ class RunService(QObject):
             raise RunServiceError(
                 ERROR_INVALID_STATE,
                 f"run {self._active.run_id} is still active; one run at a time in V1",
+            )
+
+    def _require_first_task(self, job_id: str) -> None:
+        first = self.first_task()
+        if first is None or first.id != job_id:
+            raise RunServiceError(
+                ERROR_INVALID_CONFIG,
+                "only the first task in the current task list can be started or continued",
+                {"job_id": job_id},
+            )
+
+    def _require_order_unlocked(self) -> None:
+        if self._active is not None:
+            raise RunServiceError(
+                ERROR_INVALID_STATE,
+                "task order is locked until the active session closes",
             )
 
     def _start_run(self, job: Job, resume_checkpoint: CheckpointRef | None) -> str:

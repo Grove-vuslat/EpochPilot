@@ -94,7 +94,7 @@ DEFAULT_PAYLOADS = {
 
 class UiEnv(SimpleNamespace):
     def start_run(self, job_id: str | None = None):
-        job_id = job_id or self.service.create_job(make_config(self.tmp_path), name="demo")
+        job_id = job_id or self.service.add_task(make_config(self.tmp_path), name="demo")
         run_id = self.service.start(job_id)
         session = self.factory.sessions[-1]
         self.emit(session, "hello", 1, None)

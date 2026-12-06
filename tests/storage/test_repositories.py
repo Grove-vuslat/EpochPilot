@@ -26,6 +26,7 @@ from training_controller.storage.repositories import (
     ProtocolLogRepository,
     RunRepository,
     ScheduleRepository,
+    TaskRepository,
 )
 
 NOW = datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
@@ -48,6 +49,7 @@ def repos(db):
         checkpoints=CheckpointRepository(db),
         schedules=ScheduleRepository(db),
         protocol=ProtocolLogRepository(db),
+        tasks=TaskRepository(db),
     )
 
 
@@ -105,6 +107,25 @@ def test_data_survives_reopen(tmp_path):
     assert loaded is not None
     assert loaded.name == "demo"
     assert loaded.config.run.extra == {"hidden": 8}
+
+
+def test_initialize_migrates_v1_database_without_importing_jobs(tmp_path):
+    path = tmp_path / "v1.db"
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        "CREATE TABLE jobs (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '',"
+        " config_json TEXT NOT NULL, created_at TEXT NOT NULL);"
+        "PRAGMA user_version = 1;"
+    )
+    conn.close()
+
+    upgraded = Database(path)
+    upgraded.initialize()
+    job = JobRepository(upgraded).create(make_job("legacy"))
+    assert upgraded.schema_version == 2
+    assert TaskRepository(upgraded).list_all() == []
+    assert TaskRepository(upgraded).get(job.id) is None
+    upgraded.close()
 
 
 # --- jobs -----------------------------------------------------------------
@@ -210,6 +231,53 @@ def test_metrics_series_ordered_and_deduped(repos):
     series = repos.metrics.series(run.id, "loss")
     assert [(point.global_step, point.value) for point in series] == [(1, 0.1), (2, 0.2)]
     assert repos.metrics.count(run.id, "loss") == 2
+
+
+def test_task_list_preserves_order_and_updates_job(repos):
+    first = repos.tasks.create(make_job("first", 0.01))
+    second = repos.tasks.create(make_job("second", 0.02))
+    assert [job.id for job in repos.tasks.list_all()] == [first.id, second.id]
+
+    updated = repos.tasks.update(
+        second.id,
+        name="second-updated",
+        config=make_job("ignored", 0.03).config,
+    )
+    assert updated.name == "second-updated"
+    assert updated.config.run.learning_rate == 0.03
+    assert [job.id for job in repos.tasks.list_all()] == [first.id, second.id]
+
+
+def test_task_list_move_and_promote(repos):
+    first = repos.tasks.create(make_job("first"))
+    second = repos.tasks.create(make_job("second"))
+    third = repos.tasks.create(make_job("third"))
+
+    assert [job.id for job in repos.tasks.move(second.id, -1)] == [second.id, first.id, third.id]
+    assert [job.id for job in repos.tasks.move(second.id, 1)] == [first.id, second.id, third.id]
+    assert [job.id for job in repos.tasks.promote(third.id)] == [third.id, first.id, second.id]
+
+
+def test_task_list_remove_keeps_job_and_history(repos):
+    job = repos.tasks.create(make_job("kept"))
+    run = repos.runs.create(make_run(job))
+    repos.metrics.add_many(run.id, 1, {"loss": 1.0})
+
+    repos.tasks.remove(job.id)
+
+    assert repos.tasks.list_all() == []
+    assert repos.jobs.get(job.id) is not None
+    assert repos.runs.get(run.id) is not None
+    assert repos.metrics.count(run.id) == 1
+
+
+def test_task_list_detects_pending_schedule(repos):
+    job = repos.tasks.create(make_job("scheduled"))
+    assert repos.tasks.has_pending_schedule(job.id) is False
+    repos.schedules.create(
+        Schedule(job_id=job.id, kind="start", run_at=NOW + timedelta(hours=1))
+    )
+    assert repos.tasks.has_pending_schedule(job.id) is True
 
 
 def test_metrics_are_scoped_by_run(repos):

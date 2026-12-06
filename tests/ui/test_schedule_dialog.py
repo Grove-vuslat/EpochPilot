@@ -38,7 +38,7 @@ class FakeScheduler:
 
 def make_job(ui_env, name="demo"):
     config = ui_env.make_config(ui_env.tmp_path)
-    job_id = ui_env.service.create_job(config, name=name)
+    job_id = ui_env.service.add_task(config, name=name)
     return ui_env.service.jobs.get(job_id)
 
 
@@ -129,6 +129,19 @@ def test_force_termination_needs_confirmation(qtbot, ui_env, monkeypatch):
     assert dialog.result() == QDialog.DialogCode.Accepted
 
 
+def test_schedule_dialog_shows_task_order(qtbot, ui_env):
+    first = make_job(ui_env, "first")
+    second = make_job(ui_env, "second")
+    dialog = ScheduleDialog(ui_env.service.list_tasks(), now=NOW)
+    qtbot.addWidget(dialog)
+
+    assert dialog.job_combo.count() == 2
+    assert dialog.job_combo.itemText(0).startswith("#1")
+    assert dialog.job_combo.itemText(1).startswith("#2")
+    assert dialog.job_combo.itemData(0) == first.id
+    assert dialog.job_combo.itemData(1) == second.id
+
+
 def test_job_is_required(qtbot, monkeypatch):
     warnings = []
     monkeypatch.setattr(
@@ -150,6 +163,62 @@ def make_window(qtbot, ui_env, schedule_service) -> MainWindow:
     qtbot.addWidget(window)
     window.show()
     return window
+
+
+def test_new_schedule_uses_task_list_only(qtbot, ui_env, monkeypatch):
+    task_id = ui_env.service.add_task(ui_env.make_config(ui_env.tmp_path), name="listed")
+    ui_env.service.create_job(ui_env.make_config(ui_env.tmp_path), name="history")
+    schedules = ScheduleService(ui_env.db, ui_env.service, scheduler=FakeScheduler(), clock=lambda: NOW)
+    window = make_window(qtbot, ui_env, schedules)
+    captured: dict[str, list] = {}
+
+    class FakeDialog:
+        created_schedule = None
+
+        def __init__(self, jobs, *, parent=None):
+            captured["jobs"] = jobs
+
+        def exec(self):
+            return QDialog.DialogCode.Rejected
+
+    monkeypatch.setattr("training_controller.ui.main_window.ScheduleDialog", FakeDialog)
+    window.new_schedule_button.click()
+
+    assert [job.id for job in captured["jobs"]] == [task_id]
+    schedules.dispose()
+
+
+def test_new_schedule_requires_task_list(qtbot, ui_env):
+    schedules = ScheduleService(ui_env.db, ui_env.service, scheduler=FakeScheduler(), clock=lambda: NOW)
+    window = make_window(qtbot, ui_env, schedules)
+
+    window.new_schedule_button.click()
+
+    assert "任务列表" in window.dashboard.error_label.text()
+    schedules.dispose()
+
+
+def test_scheduled_start_switches_view_to_new_run(qtbot, ui_env):
+    job = make_job(ui_env)
+    old = ui_env.service.runs.create(
+        Run(job_id=job.id, config=job.config, state=RunState.STOPPED, started_at=NOW)
+    )
+    ui_env.service.metrics.add_many(old.id, 1, {"loss": 5.0})
+    schedules = ScheduleService(ui_env.db, ui_env.service, scheduler=FakeScheduler(), clock=lambda: NOW)
+    window = make_window(qtbot, ui_env, schedules)
+    window.refresh_history()
+    window._view_run(old.id)
+    assert window._viewed_run_id == old.id
+
+    schedule = Schedule(job_id=job.id, kind="start", run_at=NOW + timedelta(hours=1))
+    schedules.create(schedule)
+    schedules.dispatch(schedule.id)
+
+    active = ui_env.service.active_run()
+    assert active is not None
+    assert window._viewed_run_id == active.id
+    assert window.chart.steps() == []
+    schedules.dispose()
 
 
 def test_schedule_table_next_trigger_and_cancel(qtbot, ui_env):
@@ -210,44 +279,33 @@ def test_conflict_result_is_visible(qtbot, ui_env):
     schedules.dispose()
 
 
-def test_continue_enabled_only_for_complete_stopped_run(qtbot, ui_env):
-    job = make_job(ui_env)
+def test_continue_follows_first_task_not_history_selection(qtbot, ui_env):
+    first = make_job(ui_env, "first")
+    second = make_job(ui_env, "second")
     checkpoint = ui_env.tmp_path / "complete.pt"
     checkpoint.write_bytes(b"state")
 
-    failed = ui_env.service.runs.create(
-        Run(job_id=job.id, config=job.config, state=RunState.FAILED, started_at=NOW)
-    )
-    ui_env.service.checkpoints.add(
-        failed.id, CheckpointRef(path=str(checkpoint), global_step=5, complete=True, created_at=NOW)
-    )
     stopped = ui_env.service.runs.create(
-        Run(
-            job_id=job.id,
-            config=job.config,
-            state=RunState.STOPPED,
-            started_at=NOW + timedelta(hours=1),
-        )
+        Run(job_id=first.id, config=first.config, state=RunState.STOPPED, started_at=NOW)
     )
     ui_env.service.checkpoints.add(
         stopped.id, CheckpointRef(path=str(checkpoint), global_step=9, complete=True, created_at=NOW)
     )
+    failed = ui_env.service.runs.create(
+        Run(job_id=second.id, config=second.config, state=RunState.FAILED, started_at=NOW)
+    )
+    ui_env.service.checkpoints.add(
+        failed.id, CheckpointRef(path=str(checkpoint), global_step=5, complete=True, created_at=NOW)
+    )
 
     window = make_window(qtbot, ui_env, None)
     window.refresh_history()
+    window.history_combo.setCurrentIndex(window.history_combo.findData(failed.id))
 
-    failed_index = window.history_combo.findData(failed.id)
-    assert failed_index >= 0
-    window.history_combo.setCurrentIndex(failed_index)
-    assert window.continue_button.isEnabled() is False
-
-    stopped_index = window.history_combo.findData(stopped.id)
-    assert stopped_index >= 0
-    window.history_combo.setCurrentIndex(stopped_index)
     assert window.continue_button.isEnabled() is True
-
     window.continue_button.click()
     active = ui_env.service.active_run()
     assert active is not None
+    assert active.job_id == first.id
     assert active.parent_run_id == stopped.id
     assert active.resume_from == str(checkpoint)

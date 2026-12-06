@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QObject, Signal
 
-from training_controller.domain.models import CheckpointRef, JobConfig, Run, RunConfig
+from training_controller.domain.models import (
+    CheckpointRef,
+    JobConfig,
+    Run,
+    RunConfig,
+    Schedule,
+)
 from training_controller.domain.states import RunState
 from training_controller.protocol.messages import PROTOCOL_VERSION, Event
 from training_controller.services.run_service import RunService, RunServiceError
@@ -165,7 +171,7 @@ def emit(session: FakeSession, name: str, seq: int, run_id: str | None, payload:
 
 
 def new_job(env, name: str = "demo") -> str:
-    return env.service.create_job(make_config(env.tmp_path), name=name)
+    return env.service.add_task(make_config(env.tmp_path), name=name)
 
 
 def bring_to_running(env, job_id: str | None = None):
@@ -184,7 +190,7 @@ def bring_to_running(env, job_id: str | None = None):
 
 
 def test_create_job_persists_config(env):
-    job_id = new_job(env)
+    job_id = env.service.create_job(make_config(env.tmp_path), name="demo")
     job = env.service.jobs.get(job_id)
     assert job is not None
     assert job.name == "demo"
@@ -231,6 +237,144 @@ def test_start_rejects_second_active_run(env):
         env.service.start(job_id)
     assert exc.value.code == "INVALID_STATE"
     assert len(env.factory.sessions) == 1
+
+
+# --- task list ------------------------------------------------------------
+
+
+def test_add_task_persists_without_starting(env):
+    task_id = env.service.add_task(make_config(env.tmp_path), name="saved")
+    assert env.service.first_task().id == task_id
+    assert env.service.active_run() is None
+    assert len(env.factory.sessions) == 0
+
+
+def test_task_update_does_not_rewrite_started_run(env):
+    task_id = env.service.add_task(make_config(env.tmp_path), name="v1")
+    run_id = env.service.start(task_id)
+    session = env.factory.sessions[-1]
+    emit(session, "hello", 1, None)
+    emit(session, "ready", 2, run_id)
+    emit(session, "started", 3, run_id, {"global_step": 0})
+
+    changed = make_config(env.tmp_path)
+    changed.run.learning_rate = 0.5
+    with pytest.raises(RunServiceError):
+        env.service.update_task(task_id, changed, name="v2")
+
+    env.service.stop(run_id)
+    emit(session, "stopped", 4, run_id, {"global_step": 0, "checkpoint_path": None, "reason": "user"})
+    session.process_exited.emit(0)
+    updated = env.service.update_task(task_id, changed, name="v2")
+    assert updated.name == "v2"
+    assert env.service.runs.get(run_id).config.run.learning_rate == 0.05
+
+
+def test_active_and_scheduled_tasks_cannot_be_removed(env):
+    task_id = env.service.add_task(make_config(env.tmp_path), name="protected")
+    env.service.schedules.create(
+        Schedule(job_id=task_id, kind="start", run_at=NOW + timedelta(hours=1))
+    )
+    with pytest.raises(RunServiceError):
+        env.service.remove_task(task_id)
+
+    env.service.schedules.update_status(
+        env.service.schedules.list_pending()[0].id, "cancelled"
+    )
+    run_id = env.service.start(task_id)
+    with pytest.raises(RunServiceError):
+        env.service.remove_task(task_id)
+    session = env.factory.sessions[-1]
+    emit(session, "hello", 1, None)
+    emit(session, "ready", 2, run_id)
+    emit(session, "started", 3, run_id, {"global_step": 0})
+    with pytest.raises(RunServiceError):
+        env.service.move_task(task_id, 1)
+
+
+def test_start_requires_first_task(env):
+    env.service.add_task(make_config(env.tmp_path), name="first")
+    second_id = env.service.add_task(make_config(env.tmp_path), name="second")
+
+    with pytest.raises(RunServiceError) as excinfo:
+        env.service.start(second_id)
+    assert excinfo.value.code == "INVALID_CONFIG"
+    assert env.service.active_run() is None
+
+    env.service.promote_task(second_id)
+    run_id = env.service.start(second_id)
+    assert env.service.runs.get(run_id).job_id == second_id
+
+
+def test_continue_requires_first_task(env):
+    env.service.add_task(make_config(env.tmp_path), name="first")
+    second_id = env.service.add_task(make_config(env.tmp_path), name="second")
+    job = env.service.jobs.get(second_id)
+    checkpoint = env.tmp_path / "second.pt"
+    checkpoint.write_bytes(b"state")
+    stopped = env.service.runs.create(
+        Run(job_id=second_id, config=job.config, state=RunState.STOPPED, started_at=NOW)
+    )
+    env.service.checkpoints.add(
+        stopped.id, CheckpointRef(path=str(checkpoint), global_step=5, complete=True, created_at=NOW)
+    )
+
+    with pytest.raises(RunServiceError) as excinfo:
+        env.service.continue_job(second_id)
+    assert excinfo.value.code == "INVALID_CONFIG"
+    assert env.service.active_run() is None
+
+    env.service.promote_task(second_id)
+    run_id = env.service.continue_job(second_id)
+    assert env.service.runs.get(run_id).parent_run_id == stopped.id
+
+
+def test_move_and_promote_tasks(env):
+    first_id = env.service.add_task(make_config(env.tmp_path), name="first")
+    second_id = env.service.add_task(make_config(env.tmp_path), name="second")
+
+    assert [job.id for job in env.service.move_task(second_id, -1)] == [second_id, first_id]
+    assert [job.id for job in env.service.promote_task(first_id)] == [first_id, second_id]
+    assert env.service.first_task().id == first_id
+
+
+def test_update_task_rejects_job_outside_task_list(env):
+    historical_id = env.service.create_job(make_config(env.tmp_path), name="history")
+    with pytest.raises(RunServiceError) as excinfo:
+        env.service.update_task(historical_id, make_config(env.tmp_path), name="renamed")
+    assert excinfo.value.code == "INVALID_CONFIG"
+
+
+def test_task_continue_eligible_requires_stopped_latest_run_and_existing_file(env):
+    task_id = env.service.add_task(make_config(env.tmp_path), name="resumable")
+    assert env.service.task_continue_eligible(task_id) is False
+
+    job = env.service.jobs.get(task_id)
+    checkpoint_path = env.tmp_path / "complete.pt"
+    checkpoint_path.write_bytes(b"state")
+    stopped = env.service.runs.create(
+        Run(
+            job_id=job.id,
+            config=job.config,
+            state=RunState.STOPPED,
+            started_at=NOW,
+        )
+    )
+    env.service.checkpoints.add(
+        stopped.id,
+        CheckpointRef(path=str(checkpoint_path), global_step=10, complete=True, created_at=NOW),
+    )
+    assert env.service.task_continue_eligible(task_id) is True
+
+    env.service.runs.create(
+        Run(
+            job_id=job.id,
+            config=job.config,
+            state=RunState.FAILED,
+            started_at=NOW + timedelta(seconds=5),
+        )
+    )
+    assert env.service.task_continue_eligible(task_id) is False
 
 
 # --- pause / resume -------------------------------------------------------

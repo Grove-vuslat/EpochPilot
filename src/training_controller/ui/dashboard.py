@@ -112,6 +112,12 @@ class Dashboard(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.target_label = QLabel("控制对象: 无任务")
+        self.target_label.setStyleSheet("font-weight: bold;")
+        self.view_notice = QLabel()
+        self.view_notice.setStyleSheet("color: #555;")
+        self.view_notice.setWordWrap(True)
+        self.view_notice.hide()
         self.state_label = QLabel("状态: 空闲")
         self.step_label = QLabel("Step: -")
         self.epoch_label = QLabel("Epoch: -")
@@ -166,6 +172,8 @@ class Dashboard(QWidget):
         self.chart = LossChart()
 
         layout = QVBoxLayout(self)
+        layout.addWidget(self.target_label)
+        layout.addWidget(self.view_notice)
         layout.addLayout(status_row)
         layout.addWidget(self.progress_bar)
         layout.addLayout(button_row)
@@ -177,10 +185,31 @@ class Dashboard(QWidget):
 
     # --- display updates --------------------------------------------------
 
-    def set_state(self, state: RunState | None, *, has_config: bool, can_continue: bool) -> None:
+    def set_target(self, name: str | None) -> None:
+        if name:
+            self.target_label.setText(f"控制对象: #1 {name}")
+        else:
+            self.target_label.setText("控制对象: 无任务")
+
+    def set_view_notice(self, text: str | None) -> None:
+        if text:
+            self.view_notice.setText(text)
+            self.view_notice.show()
+        else:
+            self.view_notice.clear()
+            self.view_notice.hide()
+
+    def set_state(
+        self,
+        state: RunState | None,
+        *,
+        has_config: bool,
+        can_continue: bool,
+        session_active: bool = False,
+    ) -> None:
         text = "空闲" if state is None else STATE_TEXT.get(state, state.value)
         self.state_label.setText(f"状态: {text}")
-        idle = state is None or is_terminal(state)
+        idle = (state is None or is_terminal(state)) and not session_active
         self.start_button.setEnabled(idle and has_config)
         self.continue_button.setEnabled(idle and can_continue)
         self.pause_button.setEnabled(state is RunState.RUNNING)

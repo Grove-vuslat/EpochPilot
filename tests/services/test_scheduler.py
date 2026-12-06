@@ -139,7 +139,7 @@ def env(tmp_path, qapp):
         stop_timeout_ms=150,
         clock=lambda: clock["now"],
     )
-    job_id = run_service.create_job(make_config(tmp_path), name="demo")
+    job_id = run_service.add_task(make_config(tmp_path), name="demo")
     fake_scheduler = FakeScheduler()
     service = ScheduleService(
         db,
@@ -238,6 +238,13 @@ def test_create_rejects_unknown_job(env):
     assert excinfo.value.code == "INVALID_CONFIG"
 
 
+def test_create_rejects_known_job_outside_task_list(env):
+    historical_id = env.run_service.create_job(make_config(env.tmp_path), name="history")
+    with pytest.raises(ScheduleServiceError) as excinfo:
+        env.service.create(make_schedule(env, job_id=historical_id))
+    assert excinfo.value.code == "INVALID_CONFIG"
+
+
 def test_cancel_pending_removes_job(env):
     schedule_id = env.service.create(make_schedule(env))
     env.service.cancel(schedule_id)
@@ -328,6 +335,49 @@ def test_dispatch_is_idempotent_after_completion(env):
 
 
 # --- dispatch: stop -------------------------------------------------------
+
+
+def test_start_schedule_promotes_non_first_task(env):
+    second_id = env.run_service.add_task(make_config(env.tmp_path), name="second")
+    assert env.run_service.first_task().id == env.job_id
+
+    schedule_id = env.service.create(make_schedule(env, job_id=second_id))
+    result = env.service.dispatch(schedule_id)
+
+    assert result.status == "succeeded"
+    assert env.run_service.first_task().id == second_id
+    assert env.run_service.active_run().job_id == second_id
+
+
+def test_promotion_survives_start_failure(env, monkeypatch):
+    second_id = env.run_service.add_task(make_config(env.tmp_path), name="second")
+    schedule_id = env.service.create(make_schedule(env, job_id=second_id))
+    monkeypatch.setattr(
+        env.run_service,
+        "start",
+        lambda job_id: (_ for _ in ()).throw(RunServiceError("INTERNAL_ERROR", "boom")),
+    )
+
+    result = env.service.dispatch(schedule_id)
+
+    assert result.status == "failed"
+    assert env.run_service.first_task().id == second_id
+
+
+def test_legacy_schedule_for_non_listed_job_is_skipped(env):
+    historical_id = env.run_service.create_job(make_config(env.tmp_path), name="history")
+    schedule = Schedule(
+        job_id=historical_id,
+        kind="start",
+        run_at=NOW + timedelta(hours=1),
+    )
+    env.schedules.create(schedule)
+
+    result = env.service.dispatch(schedule.id)
+
+    assert result.status == "skipped"
+    assert "task list" in result.result_message
+    assert env.run_service.active_run() is None
 
 
 def test_dispatch_stop_requests_active_run(env):

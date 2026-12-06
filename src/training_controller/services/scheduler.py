@@ -69,10 +69,10 @@ class ScheduleService(QObject):
     def create(self, schedule: Schedule) -> str:
         if schedule.status != "pending":
             raise ScheduleServiceError(ERROR_INVALID_CONFIG, "new schedules must start as pending")
-        if self.jobs.get(schedule.job_id) is None:
+        if not self.run_service.task_exists(schedule.job_id):
             raise ScheduleServiceError(
                 ERROR_INVALID_CONFIG,
-                f"unknown job {schedule.job_id!r}",
+                f"job {schedule.job_id!r} is not in the current task list",
                 {"job_id": schedule.job_id},
             )
 
@@ -144,8 +144,18 @@ class ScheduleService(QObject):
                 "skipped",
                 f"another active run exists: {active.id}",
             )
-        if self.jobs.get(schedule.job_id) is None:
-            return self._finish(schedule.id, "failed", "job no longer exists")
+        if not self.run_service.task_exists(schedule.job_id):
+            return self._finish(
+                schedule.id,
+                "skipped",
+                "target job is not in the current task list",
+            )
+        try:
+            self.run_service.promote_task(schedule.job_id)
+        except RunServiceError as exc:
+            return self._finish(schedule.id, "failed", f"{exc.code}: {exc.message}")
+        except Exception as exc:
+            return self._finish(schedule.id, "failed", f"failed to promote task: {exc}")
         try:
             run_id = self.run_service.start(schedule.job_id)
         except RunServiceError as exc:
@@ -155,6 +165,12 @@ class ScheduleService(QObject):
         return self._finish(schedule.id, "succeeded", f"started run {run_id}")
 
     def _dispatch_stop(self, schedule: Schedule) -> Schedule:
+        if not self.run_service.task_exists(schedule.job_id):
+            return self._finish(
+                schedule.id,
+                "skipped",
+                "target job is not in the current task list",
+            )
         active = self.run_service.active_run()
         if active is not None and active.job_id == schedule.job_id:
             try:

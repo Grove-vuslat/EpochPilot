@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox
 
-from training_controller.domain.models import Job, Run
+from training_controller.domain.models import CheckpointRef, Job, Run, Schedule
 from training_controller.domain.states import RunState
 from training_controller.services.estimator import Estimate
 from training_controller.ui.dashboard import Dashboard
@@ -28,16 +28,21 @@ def fill_panel(window: MainWindow, env) -> None:
     window.config_panel.interpreter_edit.setText("python")
 
 
+def add_task(window: MainWindow) -> None:
+    window.task_list.add_button.click()
+
+
 # --- config panel integration --------------------------------------------
 
 
-def test_start_button_creates_job_and_run(qtbot, ui_env, monkeypatch):
+def test_start_button_starts_first_task(qtbot, ui_env, monkeypatch):
     window = make_window(qtbot, ui_env)
     fill_panel(window, ui_env)
+    add_task(window)
 
     qtbot.mouseClick(window.start_button, Qt.MouseButton.LeftButton)
 
-    assert len(ui_env.service.jobs.list_all()) == 1
+    assert len(ui_env.service.list_tasks()) == 1
     active = ui_env.service.active_run()
     assert active is not None
     assert window.start_button.isEnabled() is False
@@ -56,7 +61,7 @@ def test_start_button_creates_job_and_run(qtbot, ui_env, monkeypatch):
     assert window.continue_button.isEnabled() is False
 
 
-def test_invalid_config_shows_warning_without_starting(qtbot, ui_env, monkeypatch):
+def test_invalid_config_shows_warning_without_adding_task(qtbot, ui_env, monkeypatch):
     warnings = []
     monkeypatch.setattr(
         "training_controller.ui.main_window.QMessageBox.warning",
@@ -65,7 +70,7 @@ def test_invalid_config_shows_warning_without_starting(qtbot, ui_env, monkeypatc
     window = make_window(qtbot, ui_env)
     window.config_panel.script_edit.setText("   ")
 
-    window.start_button.click()
+    add_task(window)
 
     assert warnings
     assert ui_env.service.jobs.list_all() == []
@@ -78,6 +83,7 @@ def test_invalid_config_shows_warning_without_starting(qtbot, ui_env, monkeypatc
 def test_metric_updates_chart_and_step(qtbot, ui_env):
     window = make_window(qtbot, ui_env)
     fill_panel(window, ui_env)
+    add_task(window)
     window.start_button.click()
     run_id = ui_env.service.active_run().id
     session = ui_env.factory.sessions[-1]
@@ -98,6 +104,7 @@ def test_metric_updates_chart_and_step(qtbot, ui_env):
 def test_switching_history_does_not_touch_active_run(qtbot, ui_env):
     window = make_window(qtbot, ui_env)
     fill_panel(window, ui_env)
+    add_task(window)
     window.start_button.click()
     run_id = ui_env.service.active_run().id
     session = ui_env.factory.sessions[-1]
@@ -129,6 +136,101 @@ def test_switching_history_does_not_touch_active_run(qtbot, ui_env):
     assert active_index >= 0
     window.history_combo.setCurrentIndex(active_index)
     assert window.chart.steps() == [3, 4]
+
+
+def test_start_targets_first_task_not_selected_task(qtbot, ui_env):
+    window = make_window(qtbot, ui_env)
+    fill_panel(window, ui_env)
+    add_task(window)
+    first_id = ui_env.service.first_task().id
+
+    window.config_panel.name_edit.setText("second")
+    window.config_panel.learning_rate_spin.setValue(0.02)
+    add_task(window)
+    second_id = ui_env.service.list_tasks()[1].id
+    window.task_list.select_task(second_id)
+    window.config_panel.learning_rate_spin.setValue(0.99)
+
+    window.start_button.click()
+
+    active = ui_env.service.active_run()
+    assert active is not None
+    assert active.job_id == first_id
+    assert active.job_id != second_id
+    assert active.config.run.learning_rate == 0.01
+    assert "#1" in window.dashboard.target_label.text()
+
+
+def test_history_selection_does_not_change_continue_target(qtbot, ui_env):
+    first_id = ui_env.service.add_task(ui_env.make_config(ui_env.tmp_path), name="first")
+    second_id = ui_env.service.add_task(ui_env.make_config(ui_env.tmp_path), name="second")
+    checkpoint = ui_env.tmp_path / "first.pt"
+    checkpoint.write_bytes(b"state")
+    stopped = ui_env.service.runs.create(
+        Run(
+            job_id=first_id,
+            config=ui_env.service.jobs.get(first_id).config,
+            state=RunState.STOPPED,
+            started_at=NOW,
+        )
+    )
+    ui_env.service.checkpoints.add(
+        stopped.id,
+        CheckpointRef(path=str(checkpoint), global_step=3, complete=True, created_at=NOW),
+    )
+    other = ui_env.service.runs.create(
+        Run(
+            job_id=second_id,
+            config=ui_env.service.jobs.get(second_id).config,
+            state=RunState.FAILED,
+            started_at=NOW,
+        )
+    )
+    window = make_window(qtbot, ui_env)
+    window.refresh_history()
+    window.history_combo.setCurrentIndex(window.history_combo.findData(other.id))
+
+    assert window.continue_button.isEnabled()
+    window.continue_button.click()
+    assert ui_env.service.active_run().job_id == first_id
+
+
+def test_empty_task_list_disables_controls_until_a_task_is_added(qtbot, ui_env):
+    window = make_window(qtbot, ui_env)
+
+    assert not window.start_button.isEnabled()
+    assert not window.continue_button.isEnabled()
+    assert not window.pause_button.isEnabled()
+    assert not window.resume_button.isEnabled()
+    assert not window.stop_button.isEnabled()
+    assert window.task_list.add_button.isEnabled()
+
+    fill_panel(window, ui_env)
+    add_task(window)
+
+    assert ui_env.service.active_run() is None
+    assert window.start_button.isEnabled()
+    assert window.task_list.table.rowCount() == 1
+
+
+def test_delete_task_with_pending_schedule_reports_error_and_keeps_list(
+    qtbot, ui_env, monkeypatch
+):
+    task_id = ui_env.service.add_task(ui_env.make_config(ui_env.tmp_path), name="scheduled")
+    ui_env.service.schedules.create(
+        Schedule(job_id=task_id, kind="start", run_at=NOW + timedelta(hours=1))
+    )
+    window = make_window(qtbot, ui_env)
+    window.task_list.select_task(task_id)
+    monkeypatch.setattr(
+        "training_controller.ui.main_window.QMessageBox.question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.Yes,
+    )
+
+    window.task_list.delete_button.click()
+
+    assert "cancel pending schedules" in window.dashboard.error_label.text()
+    assert [task.id for task in ui_env.service.list_tasks()] == [task_id]
 
 
 def test_dashboard_eta_states(qtbot):
@@ -178,10 +280,20 @@ def test_dashboard_buttons_follow_state(qtbot):
     assert dashboard.start_button.isEnabled()
     assert not dashboard.continue_button.isEnabled()
 
+    dashboard.set_state(
+        RunState.STOPPED,
+        has_config=True,
+        can_continue=True,
+        session_active=True,
+    )
+    assert not dashboard.start_button.isEnabled()
+    assert not dashboard.continue_button.isEnabled()
+
 
 def test_error_log_and_unresponsive_hint(qtbot, ui_env):
     window = make_window(qtbot, ui_env)
     fill_panel(window, ui_env)
+    add_task(window)
     window.start_button.click()
     run_id = ui_env.service.active_run().id
 
@@ -203,6 +315,7 @@ def test_error_log_and_unresponsive_hint(qtbot, ui_env):
 def test_stop_timeout_reveals_force_and_requires_confirmation(qtbot, ui_env, monkeypatch):
     window = make_window(qtbot, ui_env)
     fill_panel(window, ui_env)
+    add_task(window)
     window.start_button.click()
     run_id = ui_env.service.active_run().id
     session = ui_env.factory.sessions[-1]

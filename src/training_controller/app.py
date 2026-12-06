@@ -24,6 +24,7 @@ def _database_path() -> Path:
 def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv if argv is None else argv)
     app.setApplicationName("Training Process Controller")
+    app.setApplicationVersion("1.0.0")
     app.setOrganizationName("TrainingController")
 
     db = Database(_database_path())

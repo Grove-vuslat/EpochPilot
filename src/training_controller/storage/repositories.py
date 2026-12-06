@@ -461,6 +461,122 @@ class ScheduleRepository:
         return updated
 
 
+class TaskRepository:
+    """Membership and order of the current, user-managed task list."""
+
+    _POSITION_OFFSET = 1_000_000
+
+    def __init__(self, db: Database):
+        self.db = db
+
+    def create(self, job: Job) -> Job:
+        with self.db.transaction() as conn:
+            conn.execute(
+                "INSERT INTO jobs (id, name, config_json, created_at) VALUES (?, ?, ?, ?)",
+                (job.id, job.name, job.config.model_dump_json(), to_db(job.created_at)),
+            )
+            row = conn.execute(
+                "SELECT COALESCE(MAX(position), -1) + 1 AS next_position FROM task_list"
+            ).fetchone()
+            conn.execute(
+                "INSERT INTO task_list (job_id, position, added_at) VALUES (?, ?, ?)",
+                (job.id, int(row["next_position"]), to_db(utc_now())),
+            )
+        return job
+
+    def list_all(self) -> list[Job]:
+        rows = self.db.query(
+            """
+            SELECT j.* FROM task_list t
+              JOIN jobs j ON j.id = t.job_id
+             ORDER BY t.position ASC
+            """
+        )
+        return [_job_from_row(row) for row in rows]
+
+    def get(self, task_id: str) -> Job | None:
+        row = self.db.query_one(
+            """
+            SELECT j.* FROM task_list t
+              JOIN jobs j ON j.id = t.job_id
+             WHERE t.job_id = ?
+            """,
+            (task_id,),
+        )
+        return _job_from_row(row) if row else None
+
+    def contains(self, task_id: str) -> bool:
+        return (
+            self.db.query_one("SELECT 1 FROM task_list WHERE job_id = ?", (task_id,)) is not None
+        )
+
+    def update(self, task_id: str, *, name: str, config: JobConfig) -> Job:
+        with self.db.transaction() as conn:
+            cursor = conn.execute(
+                "UPDATE jobs SET name = ?, config_json = ? WHERE id = ?",
+                (name, config.model_dump_json(), task_id),
+            )
+            if cursor.rowcount == 0:
+                raise KeyError(task_id)
+        updated = self.db.query_one("SELECT * FROM jobs WHERE id = ?", (task_id,))
+        assert updated is not None
+        return _job_from_row(updated)
+
+    def remove(self, task_id: str) -> None:
+        with self.db.transaction() as conn:
+            cursor = conn.execute("DELETE FROM task_list WHERE job_id = ?", (task_id,))
+            if cursor.rowcount == 0:
+                raise KeyError(task_id)
+
+    def move(self, task_id: str, offset: int) -> list[Job]:
+        if offset not in (-1, 1):
+            raise ValueError("offset must be -1 or 1")
+        with self.db.transaction() as conn:
+            order = self._ordered_ids(conn)
+            try:
+                index = order.index(task_id)
+            except ValueError:
+                raise KeyError(task_id) from None
+            target = index + offset
+            if target < 0 or target >= len(order):
+                raise IndexError(task_id)
+            order[index], order[target] = order[target], order[index]
+            self._rewrite_order(conn, order)
+        return self.list_all()
+
+    def promote(self, task_id: str) -> list[Job]:
+        with self.db.transaction() as conn:
+            order = self._ordered_ids(conn)
+            if task_id not in order:
+                raise KeyError(task_id)
+            reordered = [task_id] + [item for item in order if item != task_id]
+            self._rewrite_order(conn, reordered)
+        return self.list_all()
+
+    def has_pending_schedule(self, task_id: str) -> bool:
+        row = self.db.query_one(
+            "SELECT 1 FROM schedules WHERE job_id = ? AND status = 'pending' LIMIT 1",
+            (task_id,),
+        )
+        return row is not None
+
+    @staticmethod
+    def _ordered_ids(conn: sqlite3.Connection) -> list[str]:
+        rows = conn.execute("SELECT job_id FROM task_list ORDER BY position ASC").fetchall()
+        return [row["job_id"] for row in rows]
+
+    def _rewrite_order(self, conn: sqlite3.Connection, order: list[str]) -> None:
+        conn.execute(
+            "UPDATE task_list SET position = position + ?",
+            (self._POSITION_OFFSET,),
+        )
+        for position, job_id in enumerate(order):
+            conn.execute(
+                "UPDATE task_list SET position = ? WHERE job_id = ?",
+                (position, job_id),
+            )
+
+
 class ProtocolLogRepository:
     def __init__(self, db: Database):
         self.db = db

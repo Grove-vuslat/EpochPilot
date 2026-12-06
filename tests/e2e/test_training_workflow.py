@@ -104,7 +104,7 @@ def test_full_training_lifecycle_with_scheduled_stop_and_resume(env, qtbot):
     errors: list[tuple[str, str, str]] = []
     env.service.error_occurred.connect(lambda rid, code, message: errors.append((rid, code, message)))
 
-    job_id = env.service.create_job(
+    job_id = env.service.add_task(
         make_job(EXAMPLE_SCRIPT, env.tmp_path, max_steps=60, step_delay=0.02, checkpoint_every=5),
         name="e2e linear regression",
     )
@@ -168,10 +168,11 @@ def test_full_training_lifecycle_with_scheduled_stop_and_resume(env, qtbot):
 
 def test_twenty_short_cycles_leave_no_live_session(env, qtbot):
     for cycle in range(20):
-        job_id = env.service.create_job(
+        job_id = env.service.add_task(
             make_job(EXAMPLE_SCRIPT, env.tmp_path, max_steps=20, step_delay=0.01, checkpoint_every=2),
             name=f"cycle {cycle}",
         )
+        env.service.promote_task(job_id)
         run_id = env.service.start(job_id)
         wait_state(qtbot, env.service, run_id, RunState.RUNNING)
         qtbot.waitUntil(lambda: env.service.metrics.count(run_id) >= 1, timeout=10_000)
@@ -202,6 +203,8 @@ def test_main_window_accepts_real_training_run(env, qtbot):
         make_job(EXAMPLE_SCRIPT, env.tmp_path, max_steps=40, step_delay=0.02, checkpoint_every=5)
     )
     window.config_panel.name_edit.setText("UI acceptance")
+    window.task_list.add_button.click()
+    assert len(env.service.list_tasks()) == 1
 
     window.start_button.click()
     qtbot.waitUntil(
@@ -245,7 +248,7 @@ def test_non_protocol_stdout_is_reported_diagnostically(env, qtbot):
     errors: list[tuple[str, str, str]] = []
     env.service.error_occurred.connect(lambda rid, code, message: errors.append((rid, code, message)))
 
-    job_id = env.service.create_job(
+    job_id = env.service.add_task(
         make_job(FAKE_SCRIPT, env.tmp_path, env={"FAKE_MODE": "garbage_stdout"}),
         name="garbage stdout",
     )
@@ -269,7 +272,7 @@ def test_unresponsive_training_reports_heartbeat_timeout_without_killing(env, qt
     )
     service.error_occurred.connect(lambda rid, code, message: errors.append((rid, code, message)))
     try:
-        job_id = service.create_job(
+        job_id = service.add_task(
             make_job(FAKE_SCRIPT, env.tmp_path, env={"FAKE_MODE": "silent_after_hello"}),
             name="silent training",
         )
@@ -288,7 +291,7 @@ def test_corrupt_checkpoint_fails_continuation(env, qtbot):
     errors: list[tuple[str, str, str]] = []
     env.service.error_occurred.connect(lambda rid, code, message: errors.append((rid, code, message)))
 
-    job_id = env.service.create_job(
+    job_id = env.service.add_task(
         make_job(EXAMPLE_SCRIPT, env.tmp_path, max_steps=20, checkpoint_every=5),
         name="corrupt checkpoint",
     )
@@ -330,7 +333,7 @@ def test_events_from_an_old_run_are_ignored(env, qtbot):
     env.service.error_occurred.connect(lambda rid, code, message: errors.append((rid, code, message)))
     old_run_id = str(uuid.uuid4())
 
-    job_id = env.service.create_job(
+    job_id = env.service.add_task(
         make_job(
             FAKE_SCRIPT,
             env.tmp_path,

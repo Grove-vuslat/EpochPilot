@@ -129,7 +129,7 @@ def env(tmp_path):
 
 def bring_to_running(env) -> tuple[str, FakeSession]:
     service = env.service
-    job_id = service.create_job(make_config(env.tmp_path), name="demo")
+    job_id = service.add_task(make_config(env.tmp_path), name="demo")
     run_id = service.start(job_id)
     session = env.factory.sessions[-1]
     emit(session, "hello", 1, None, {"protocol_versions": ["tpcp/1.0"]})

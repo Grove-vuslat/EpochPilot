@@ -1,0 +1,1 @@
+{"format": "linear-regression/1", "global_step": 440, "weight": 2.0042890079609443, "bias": -1.0039840480311626, "velocity_weight": 1.6461411740942424e-05, "velocity_bias": -4.9833412593297413e-05, "seed": 7, "loss_function": "mse", "batch_size": 8}
