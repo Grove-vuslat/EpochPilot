@@ -6,11 +6,11 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox
 
-from training_controller.domain.models import CheckpointRef, Job, Run, Schedule
-from training_controller.domain.states import RunState
-from training_controller.services.estimator import Estimate
-from training_controller.ui.dashboard import Dashboard
-from training_controller.ui.main_window import MainWindow
+from epochpilot.domain.models import CheckpointRef, Job, Run, Schedule
+from epochpilot.domain.states import RunState
+from epochpilot.services.estimator import Estimate
+from epochpilot.ui.dashboard import Dashboard
+from epochpilot.ui.main_window import MainWindow
 
 NOW = datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
 
@@ -64,7 +64,7 @@ def test_start_button_starts_first_task(qtbot, ui_env, monkeypatch):
 def test_invalid_config_shows_warning_without_adding_task(qtbot, ui_env, monkeypatch):
     warnings = []
     monkeypatch.setattr(
-        "training_controller.ui.main_window.QMessageBox.warning",
+        "epochpilot.ui.main_window.QMessageBox.warning",
         lambda parent, title, text, *args, **kwargs: warnings.append(text),
     )
     window = make_window(qtbot, ui_env)
@@ -223,7 +223,7 @@ def test_delete_task_with_pending_schedule_reports_error_and_keeps_list(
     window = make_window(qtbot, ui_env)
     window.task_list.select_task(task_id)
     monkeypatch.setattr(
-        "training_controller.ui.main_window.QMessageBox.question",
+        "epochpilot.ui.main_window.QMessageBox.question",
         lambda *args, **kwargs: QMessageBox.StandardButton.Yes,
     )
 
@@ -328,14 +328,14 @@ def test_stop_timeout_reveals_force_and_requires_confirmation(qtbot, ui_env, mon
     assert not window.dashboard.force_button.isHidden()
 
     monkeypatch.setattr(
-        "training_controller.ui.main_window.QMessageBox.question",
+        "epochpilot.ui.main_window.QMessageBox.question",
         lambda *args, **kwargs: QMessageBox.StandardButton.No,
     )
     window.force_button.click()
     assert session.terminated == 0
 
     monkeypatch.setattr(
-        "training_controller.ui.main_window.QMessageBox.question",
+        "epochpilot.ui.main_window.QMessageBox.question",
         lambda *args, **kwargs: QMessageBox.StandardButton.Yes,
     )
     window.force_button.click()
@@ -357,7 +357,7 @@ class _FakeUpdateService:
 
 
 def test_update_banner_shows_new_version_without_touching_controls(qtbot, ui_env):
-    from training_controller.services.update_service import UpdateInfo
+    from epochpilot.services.update_service import UpdateInfo
 
     info = UpdateInfo(current="1.1.0", latest="1.2.0", url="https://example/r")
     window = MainWindow(ui_env.service, update_service=_FakeUpdateService(info))

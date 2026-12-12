@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from training_controller.domain.models import JobConfig, RunConfig
-from training_controller.services.run_service import RunService
-from training_controller.storage.database import SCHEMA_SQL, SCHEMA_VERSION, Database
+from epochpilot.domain.models import JobConfig, RunConfig
+from epochpilot.services.run_service import RunService
+from epochpilot.storage.database import SCHEMA_SQL, SCHEMA_VERSION, Database
 
 JOB_ID = "job-1"
 RUN_ID = "run-1"

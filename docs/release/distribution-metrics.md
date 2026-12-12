@@ -6,8 +6,8 @@
 
 | 渠道 | 数据来源 | 说明 |
 | --- | --- | --- |
-| PyPI `training-controller` | pypistats.org 的 `without_mirrors` 数据 | pip 安装主程序 |
-| PyPI `training-debugger` | pypistats.org 的 `without_mirrors` 数据 | pip 安装 SDK（覆盖 CI、容器与依赖解析） |
+| PyPI `epochpilot` | pypistats.org 的 `without_mirrors` 数据 | pip 安装主程序 |
+| PyPI `epochpilot-sdk` | pypistats.org 的 `without_mirrors` 数据 | pip 安装 SDK（覆盖 CI、容器与依赖解析） |
 | GitHub Releases 资产 | GitHub API `releases` 各资产的 `download_count` | 三平台压缩包 + Windows 安装器 |
 | 后续分发渠道 | 各渠道后台（如国内镜像、教学平台） | Phase 1/2 接入后再登记 |
 

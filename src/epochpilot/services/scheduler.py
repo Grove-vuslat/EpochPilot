@@ -9,12 +9,12 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from PySide6.QtCore import QObject, Qt, Signal
 
-from training_controller.domain.models import Schedule, ensure_utc, utc_now
-from training_controller.domain.states import RunState
-from training_controller.protocol.messages import ERROR_INVALID_CONFIG, ERROR_INVALID_STATE
-from training_controller.services.run_service import RunService, RunServiceError
-from training_controller.storage.database import Database
-from training_controller.storage.repositories import (
+from epochpilot.domain.models import Schedule, ensure_utc, utc_now
+from epochpilot.domain.states import RunState
+from epochpilot.protocol.messages import ERROR_INVALID_CONFIG, ERROR_INVALID_STATE
+from epochpilot.services.run_service import RunService, RunServiceError
+from epochpilot.storage.database import Database
+from epochpilot.storage.repositories import (
     JobRepository,
     RunRepository,
     ScheduleRepository,

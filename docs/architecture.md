@@ -1,4 +1,4 @@
-# Training Process Controller：项目架构、核心算法与实施细则
+# EpochPilot：项目架构、核心算法与实施细则
 
 > 文档版本：2026-12-06  
 > 对应代码版本：v1.0.0 / TPCP 1.0  
@@ -8,7 +8,7 @@
 
 ## 1. 项目目标与边界
 
-Training Process Controller 是一个 Windows 桌面训练控制器，用 QProcess 启动 Python 训练脚本，通过 stdin/stdout 上的 TPCP 1.0 JSON Lines 协议完成：
+EpochPilot 是一个 Windows 桌面训练控制器，用 QProcess 启动 Python 训练脚本，通过 stdin/stdout 上的 TPCP 1.0 JSON Lines 协议完成：
 
 - 创建训练 Job，并启动一个训练 Run；
 - 暂停、继续、协作式停止；
@@ -52,7 +52,7 @@ V1 的明确边界：
                 │ stdin / stdout / stderr
 ┌───────────────▼─────────────────────────────────────────────┐
 │ 独立训练子进程                                               │
-│ 用户训练代码 + training_debugger SDK 或自实现 TPCP           │
+│ 用户训练代码 + epochpilot_sdk SDK 或自实现 TPCP           │
 │ 主训练线程 + stdin reader 线程 + heartbeat 线程              │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -63,13 +63,13 @@ V1 的明确边界：
 2. `process` 只负责传输与协议解码，不决定 Run 生命周期；
 3. `services` 组合传输、状态机和仓储，UI 不得绕过它修改运行状态；
 4. `storage` 不理解 Qt 信号，也不启动训练；
-5. `sdk/python/training_debugger` 是训练进程的独立副本，只使用 Python 标准库，不能反向依赖控制器包。
+5. `sdk/python/epochpilot_sdk` 是训练进程的独立副本，只使用 Python 标准库，不能反向依赖控制器包。
 
 ## 3. 模块职责
 
 | 模块 | 文件 | 职责 |
 |---|---|---|
-| 应用入口 | `src/training_controller/app.py` | 创建 QApplication、数据库、RunService、ScheduleService、MainWindow；恢复 pending 调度；退出时释放资源 |
+| 应用入口 | `src/epochpilot/app.py` | 创建 QApplication、数据库、RunService、ScheduleService、MainWindow；恢复 pending 调度；退出时释放资源 |
 | 领域模型 | `domain/models.py` | JobConfig、RunConfig、Job、Run、MetricPoint、CheckpointRef、Schedule；UTC 与数值约束 |
 | 状态机 | `domain/states.py` | RunState、合法迁移、自转移事件、终态判断、非法迁移异常 |
 | 协议模型 | `protocol/messages.py` | 信封、Command/Event payload、错误码、有限浮点校验、1 MiB 常量 |
@@ -85,7 +85,7 @@ V1 的明确边界：
 | 仪表盘 | `ui/dashboard.py` | Loss 曲线、Step/Epoch、进度、ETA、控制对象、控制按钮、错误与无响应提示 |
 | 主窗口 | `ui/main_window.py` | 固定第一项控制、任务列表操作与脏表单保护、历史 Run 只读切换、日志、定时任务列表 |
 | 调度对话框 | `ui/schedule_dialog.py` | 当前任务列表选择、顺序标签、本地时间输入、UTC 转换、强制终止二次确认 |
-| 训练 SDK | `sdk/python/training_debugger/` | 训练侧握手、命令读取、心跳、安全点、指标/检查点/完成上报 |
+| 训练 SDK | `sdk/python/epochpilot_sdk/` | 训练侧握手、命令读取、心跳、安全点、指标/检查点/完成上报 |
 | 示例 | `examples/linear_regression/train.py` | 纯 Python 动量 SGD 示例，支持暂停、停止、周期检查点与确定性续训 |
 | Windows 打包 | `packaging/windows.spec` | PyInstaller one-folder GUI 构建 |
 
@@ -388,10 +388,10 @@ APScheduler 工作线程
 默认 Windows 路径：
 
 ```text
-%APPDATA%\TrainingController\Training Process Controller\controller.db
+%APPDATA%\EpochPilot\EpochPilot\controller.db
 ```
 
-QStandardPaths 不可用时回退到 `~/.training-controller/controller.db`。
+QStandardPaths 不可用时回退到 `~/.epochpilot/controller.db`。
 
 ### 11.2 表结构
 
@@ -556,7 +556,7 @@ python -m PyInstaller --noconfirm packaging/windows.spec
 输出：
 
 ```text
-dist/TrainingController/TrainingController.exe
+dist/EpochPilot/EpochPilot.exe
 ```
 
 打包策略：

@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SDK_ROOT = ROOT / "sdk" / "python"
-SDK_PKG = SDK_ROOT / "training_debugger"
+SDK_PKG = SDK_ROOT / "epochpilot_sdk"
 
 
 def _pyproject() -> dict:
@@ -19,17 +19,17 @@ def _pyproject() -> dict:
 
 def test_sdk_package_metadata() -> None:
     project = _pyproject()["project"]
-    assert project["name"] == "training-debugger"
+    assert project["name"] == "epochpilot-sdk"
     assert project["version"] == "1.0.0"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == []
     assert project["license"] == {"text": "Apache-2.0"}
 
 
-def test_sdk_package_discovery_covers_training_debugger() -> None:
+def test_sdk_package_discovery_covers_epochpilot_sdk() -> None:
     find = _pyproject()["tool"]["setuptools"]["packages"]["find"]
     assert find["where"] == ["."]
-    assert find["include"] == ["training_debugger*"]
+    assert find["include"] == ["epochpilot_sdk*"]
 
 
 def test_sdk_ships_the_apache_license() -> None:
@@ -46,7 +46,7 @@ def test_sdk_imports_without_repo_paths(tmp_path: Path) -> None:
         [
             sys.executable,
             "-c",
-            "from training_debugger import RunConfig, TrainingDebugger, TrainingStopped; print('ok')",
+            "from epochpilot_sdk import RunConfig, TrainingDebugger, TrainingStopped; print('ok')",
         ],
         cwd=tmp_path,
         env=env,

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from training_controller.domain.states import (
+from epochpilot.domain.states import (
     ERROR_INVALID_STATE,
     RunState,
     InvalidTransition,

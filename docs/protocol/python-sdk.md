@@ -1,6 +1,6 @@
 # Python Training Debugger SDK
 
-`training_debugger` 是 TPCP 1.0 的训练侧 SDK，只依赖 Python 标准库。它负责：
+`epochpilot_sdk` 是 TPCP 1.0 的训练侧 SDK，只依赖 Python 标准库。它负责：
 
 - 发送 `hello` 并等待 `configure` / `start`；
 - 在后台线程读取控制命令、每 5 秒发送 `heartbeat`；
@@ -11,7 +11,7 @@ SDK 不绑定任何模型框架，也不替训练脚本管理数据、模型或�
 
 ## 1. 获取与导入
 
-SDK 位于仓库的 `sdk/python/`。可以直接把该目录加入 `sys.path`，或把 `sdk/python/training_debugger` 复制/安装到训练环境中：
+SDK 位于仓库的 `sdk/python/`。可以直接把该目录加入 `sys.path`，或把 `sdk/python/epochpilot_sdk` 复制/安装到训练环境中：
 
 ```python
 import sys
@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk" / "python"))
 
-from training_debugger import TrainingDebugger, TrainingStopped
+from epochpilot_sdk import TrainingDebugger, TrainingStopped
 ```
 
 公开导出：`TrainingDebugger`、`TrainingStopped`、`InvalidConfiguration`、`ProtocolError`、`RunConfig`。
@@ -27,7 +27,7 @@ from training_debugger import TrainingDebugger, TrainingStopped
 ## 2. 最小接入顺序
 
 ```python
-from training_debugger import TrainingDebugger, TrainingStopped
+from epochpilot_sdk import TrainingDebugger, TrainingStopped
 
 trainer = Trainer()
 debugger = TrainingDebugger(

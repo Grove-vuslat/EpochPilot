@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from training_controller.protocol.messages import (
+from epochpilot.protocol.messages import (
     ERROR_PROTOCOL,
     ERROR_UNSUPPORTED_VERSION,
     MAX_MESSAGE_BYTES,

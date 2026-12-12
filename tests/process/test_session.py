@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from training_controller.process.session import ProcessSession
-from training_controller.protocol.messages import PROTOCOL_VERSION, Command
+from epochpilot.process.session import ProcessSession
+from epochpilot.protocol.messages import PROTOCOL_VERSION, Command
 
 RUN_ID = "33333333-3333-4333-8333-333333333333"
 FAKE_SCRIPT = Path(__file__).resolve().parents[1] / "fakes" / "training_script.py"

@@ -7,7 +7,7 @@ import sqlite3
 from datetime import datetime
 from typing import Any
 
-from training_controller.domain.models import (
+from epochpilot.domain.models import (
     CheckpointRef,
     Job,
     JobConfig,
@@ -16,8 +16,8 @@ from training_controller.domain.models import (
     Schedule,
     ScheduleStatus,
 )
-from training_controller.domain.states import RunState
-from training_controller.storage.database import Database, from_db, to_db, utc_now
+from epochpilot.domain.states import RunState
+from epochpilot.storage.database import Database, from_db, to_db, utc_now
 
 TERMINAL_STATE_VALUES = (RunState.STOPPED.value, RunState.COMPLETED.value, RunState.FAILED.value)
 

@@ -41,7 +41,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          VERSION=$(python -c "import sys; sys.path.insert(0, 'src'); from training_controller.version import __version__; print(__version__)")
+          VERSION=$(python -c "import sys; sys.path.insert(0, 'src'); from epochpilot.version import __version__; print(__version__)")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build bundle
         shell: bash
@@ -52,7 +52,7 @@ jobs:
           LIMIT=150
           if [ "${{ matrix.platform }}" = "macos" ]; then LIMIT=260; fi
           if [ "${{ matrix.platform }}" = "linux" ]; then LIMIT=380; fi
-          python packaging/check_bundle_size.py dist/TrainingController --limit $LIMIT
+          python packaging/check_bundle_size.py dist/EpochPilot --limit $LIMIT
       - name: Smoke test bundle
         env:
           QT_QPA_PLATFORM: offscreen
@@ -63,24 +63,24 @@ jobs:
         run: choco install innosetup --no-progress -y
       - name: Copy license into bundle
         shell: bash
-        run: cp LICENSE dist/TrainingController/LICENSE
+        run: cp LICENSE dist/EpochPilot/LICENSE
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: bash
-        run: python packaging/build_installer.py dist/TrainingController "${{ steps.version.outputs.version }}" release
+        run: python packaging/build_installer.py dist/EpochPilot "${{ steps.version.outputs.version }}" release
       - name: Package artifact
         shell: bash
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           mkdir -p release
           if [ "${{ matrix.platform }}" = "windows" ]; then
-            python -c "import shutil; shutil.make_archive('release/TrainingController-$VERSION-windows', 'zip', 'dist', 'TrainingController')"
+            python -c "import shutil; shutil.make_archive('release/EpochPilot-$VERSION-windows', 'zip', 'dist', 'EpochPilot')"
           elif [ "${{ matrix.platform }}" = "macos" ]; then
-            ditto -c -k --sequesterRsrc --keepParent dist/TrainingController.app "release/TrainingController-$VERSION-macos.zip"
+            ditto -c -k --sequesterRsrc --keepParent dist/EpochPilot.app "release/EpochPilot-$VERSION-macos.zip"
           else
-            tar -czf "release/TrainingController-$VERSION-linux.tar.gz" -C dist TrainingController
+            tar -czf "release/EpochPilot-$VERSION-linux.tar.gz" -C dist EpochPilot
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: TrainingController-${{ steps.version.outputs.version }}-${{ matrix.platform }}
+          name: EpochPilot-${{ steps.version.outputs.version }}-${{ matrix.platform }}
           path: release/*

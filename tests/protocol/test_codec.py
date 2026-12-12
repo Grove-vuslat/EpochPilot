@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from training_controller.protocol.codec import EventDecoder, encode_command, encode_event
-from training_controller.protocol.messages import (
+from epochpilot.protocol.codec import EventDecoder, encode_command, encode_event
+from epochpilot.protocol.messages import (
     MAX_MESSAGE_BYTES,
     ERROR_PROTOCOL,
     ERROR_UNSUPPORTED_VERSION,

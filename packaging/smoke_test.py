@@ -10,13 +10,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QStandardPaths
 
-APP_NAME = "Training Process Controller"
-ORG_NAME = "TrainingController"
+APP_NAME = "EpochPilot"
+ORG_NAME = "EpochPilot"
 
 EXE_BY_PLATFORM = {
-    "windows": Path("dist/TrainingController/TrainingController.exe"),
-    "macos": Path("dist/TrainingController.app/Contents/MacOS/TrainingController"),
-    "linux": Path("dist/TrainingController/TrainingController"),
+    "windows": Path("dist/EpochPilot/EpochPilot.exe"),
+    "macos": Path("dist/EpochPilot.app/Contents/MacOS/EpochPilot"),
+    "linux": Path("dist/EpochPilot/EpochPilot"),
 }
 
 
@@ -27,7 +27,7 @@ def database_path() -> Path:
     location = QStandardPaths.writableLocation(
         QStandardPaths.StandardLocation.AppDataLocation
     )
-    base = Path(location) if location else Path.home() / ".training-controller"
+    base = Path(location) if location else Path.home() / ".epochpilot"
     del app
     return base / "controller.db"
 

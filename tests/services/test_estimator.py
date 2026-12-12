@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from training_controller.services.estimator import (
+from epochpilot.services.estimator import (
     Estimate,
     ProgressSample,
     TimeEstimator,

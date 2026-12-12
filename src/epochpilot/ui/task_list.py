@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from training_controller.domain.models import Job
+from epochpilot.domain.models import Job
 
 
 class TaskListWidget(QWidget):

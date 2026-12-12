@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from training_controller.services import update_service as us
-from training_controller.services.update_service import UpdateInfo, UpdateService
+from epochpilot.services import update_service as us
+from epochpilot.services.update_service import UpdateInfo, UpdateService
 
 NOW = datetime(2026, 12, 12, 10, 0, tzinfo=timezone.utc)
 

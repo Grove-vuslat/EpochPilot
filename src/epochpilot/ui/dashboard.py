@@ -17,8 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from training_controller.domain.states import RunState, is_terminal
-from training_controller.services.estimator import Estimate
+from epochpilot.domain.states import RunState, is_terminal
+from epochpilot.services.estimator import Estimate
 
 STOPPABLE = frozenset(
     {

@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from training_controller.domain.models import JobConfig, RunConfig
+from epochpilot.domain.models import JobConfig, RunConfig
 
 STANDARD_KEYS = frozenset(
     {"learning_rate", "loss_function", "batch_size", "epochs", "max_steps", "seed", "extra"}

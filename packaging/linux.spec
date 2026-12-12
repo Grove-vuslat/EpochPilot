@@ -29,7 +29,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="TrainingController",
+    name="EpochPilot",
     debug=False,
     strip=False,
     upx=False,
@@ -44,5 +44,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="TrainingController",
+    name="EpochPilot",
 )

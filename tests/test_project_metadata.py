@@ -4,7 +4,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO_URL = "https://github.com/Grove-vuslat/TCP_GroveApp"
+REPO_URL = "https://github.com/Grove-vuslat/EpochPilot"
 
 
 def _pyproject() -> dict:

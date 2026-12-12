@@ -5,7 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
-from training_controller.services.update_service import UpdateInfo
+from epochpilot.services.update_service import UpdateInfo
 
 
 class UpdateBanner(QWidget):

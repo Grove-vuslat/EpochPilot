@@ -6,12 +6,12 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtCore import QObject, Signal
 
-from training_controller.domain.models import JobConfig, RunConfig, Schedule
-from training_controller.domain.states import RunState
-from training_controller.protocol.messages import PROTOCOL_VERSION, Event
-from training_controller.services.run_service import RunService, RunServiceError
-from training_controller.services.scheduler import ScheduleService, ScheduleServiceError
-from training_controller.storage.database import Database
+from epochpilot.domain.models import JobConfig, RunConfig, Schedule
+from epochpilot.domain.states import RunState
+from epochpilot.protocol.messages import PROTOCOL_VERSION, Event
+from epochpilot.services.run_service import RunService, RunServiceError
+from epochpilot.services.scheduler import ScheduleService, ScheduleServiceError
+from epochpilot.storage.database import Database
 
 NOW = datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
 CST = timezone(timedelta(hours=8))

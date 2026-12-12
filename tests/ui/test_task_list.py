@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from training_controller.domain.models import Job, JobConfig, RunConfig
-from training_controller.ui.task_list import TaskListWidget
+from epochpilot.domain.models import Job, JobConfig, RunConfig
+from epochpilot.ui.task_list import TaskListWidget
 
 
 def make_job(name: str, script: str = "train.py") -> Job:

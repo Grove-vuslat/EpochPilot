@@ -29,7 +29,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="TrainingController",
+    name="EpochPilot",
     debug=False,
     strip=False,
     upx=False,
@@ -46,11 +46,11 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="TrainingController",
+    name="EpochPilot",
 )
 app = BUNDLE(
     coll,
-    name="TrainingController.app",
+    name="EpochPilot.app",
     icon=None,
     bundle_identifier="io.github.grovevuslat.trainingcontroller",
 )

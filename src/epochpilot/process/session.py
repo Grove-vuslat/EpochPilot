@@ -6,8 +6,8 @@ import codecs
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
-from training_controller.protocol.codec import EventDecoder, encode_command
-from training_controller.protocol.messages import (
+from epochpilot.protocol.codec import EventDecoder, encode_command
+from epochpilot.protocol.messages import (
     ERROR_HEARTBEAT_TIMEOUT,
     ERROR_INTERNAL,
     ERROR_PROTOCOL,

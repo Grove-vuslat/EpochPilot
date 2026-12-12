@@ -1,6 +1,6 @@
-# Training Process Controller 使用说明
+# EpochPilot 使用说明
 
-Training Process Controller 是一个 Windows 桌面训练控制器。你可以通过图形界面启动、暂停、继续和停止训练，查看 Loss 曲线、训练步数、进度与预计完成时间，并从检查点继续训练。
+EpochPilot 是一个 Windows 桌面训练控制器。你可以通过图形界面启动、暂停、继续和停止训练，查看 Loss 曲线、训练步数、进度与预计完成时间，并从检查点继续训练。
 
 本说明面向软件使用者，**不需要使用命令行**。
 
@@ -9,7 +9,7 @@ Training Process Controller 是一个 Windows 桌面训练控制器。你可以�
 你需要准备：
 
 - Windows 10 或 Windows 11，64 位系统；
-- Training Process Controller 完整程序文件夹；
+- EpochPilot 完整程序文件夹；
 - 一个支持本软件协议的 Python 训练脚本；
 - 该训练脚本所使用的 Python 环境。
 
@@ -24,19 +24,19 @@ Training Process Controller 是一个 Windows 桌面训练控制器。你可以�
 打开下面的文件夹：
 
 ```text
-D:\Grove\AI\app\dist\TrainingController
+D:\Grove\AI\app\dist\EpochPilot
 ```
 
-双击 [TrainingController.exe](dist/TrainingController/TrainingController.exe)。
+双击 [EpochPilot.exe](dist/EpochPilot/EpochPilot.exe)。
 
 ### 在其他位置启动
 
-如果你拿到的是压缩包，请先完整解压，再进入 `TrainingController` 文件夹，双击 `TrainingController.exe`。
+如果你拿到的是压缩包，请先完整解压，再进入 `EpochPilot` 文件夹，双击 `EpochPilot.exe`。
 
 注意：
 
 - 不要只复制 EXE，必须保留它旁边的全部文件和文件夹；
-- 可以把整个 `TrainingController` 文件夹移动到桌面或其他位置；
+- 可以把整个 `EpochPilot` 文件夹移动到桌面或其他位置；
 - 如需桌面入口，右键 EXE，选择“发送到”→“桌面快捷方式”；
 - 如果 Windows 显示未知发布者提示，请先确认程序来源可信，不要运行来源不明的程序。
 
@@ -84,7 +84,7 @@ D:\Grove\AI\app\.venv\Scripts\python.exe
 
 如果项目在其他位置，请通过“…”按钮选择实际路径，不要直接照抄不存在的路径。
 
-打包程序中的默认解释器值可能指向控制器自身，第一次使用时务必确认这里选择的是 **`python.exe`，不是 `TrainingController.exe`**。
+打包程序中的默认解释器值可能指向控制器自身，第一次使用时务必确认这里选择的是 **`python.exe`，不是 `EpochPilot.exe`**。
 
 ### 4.2 填写训练参数
 
@@ -262,7 +262,7 @@ D:\Grove\AI\app\.venv\Scripts\python.exe
 数据库通常位于：
 
 ```text
-C:\Users\<你的用户名>\AppData\Roaming\TrainingController\Training Process Controller\controller.db
+C:\Users\<你的用户名>\AppData\Roaming\EpochPilot\EpochPilot\controller.db
 ```
 
 内置示例的检查点默认保存在：
@@ -279,7 +279,7 @@ C:\Users\<你的用户名>\AppData\Roaming\TrainingController\Training Process C
 
 ### 双击 EXE 后无法启动
 
-- 确认保留了解压后的整个 `TrainingController` 文件夹；
+- 确认保留了解压后的整个 `EpochPilot` 文件夹；
 - 不要只运行从文件夹中单独复制出来的 EXE；
 - 确认程序来源可信，并检查 Windows 是否拦截了文件；
 - 尝试重新解压一份完整程序。
@@ -287,7 +287,7 @@ C:\Users\<你的用户名>\AppData\Roaming\TrainingController\Training Process C
 ### 提示无法启动 Python 进程
 
 - 重新通过“…”选择真实存在的 `python.exe`；
-- 不要选择 `TrainingController.exe`；
+- 不要选择 `EpochPilot.exe`；
 - 确认该 Python 环境能运行所选训练脚本；
 - 确认训练脚本需要的依赖已经安装在该环境中。
 

@@ -4,8 +4,8 @@ import sys
 
 import pytest
 
-from training_controller.domain.models import JobConfig, RunConfig
-from training_controller.ui.config_panel import ConfigPanel
+from epochpilot.domain.models import JobConfig, RunConfig
+from epochpilot.ui.config_panel import ConfigPanel
 
 
 def panel(qtbot) -> ConfigPanel:

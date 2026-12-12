@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Callable
 
-from training_controller.domain.models import ensure_utc, utc_now
+from epochpilot.domain.models import ensure_utc, utc_now
 
 DEFAULT_ALPHA = 0.2
 DEFAULT_MIN_SAMPLES = 5

@@ -1,7 +1,7 @@
 # 训练程序接入指南：TPCP 1.0 协议框架
 
-> 面向对象：需要把现有 Python 训练脚本接入 Training Process Controller 的开发者。  
-> 推荐方式：使用仓库自带的 `training_debugger` SDK。  
+> 面向对象：需要把现有 Python 训练脚本接入 EpochPilot 的开发者。  
+> 推荐方式：使用仓库自带的 `epochpilot_sdk` SDK。  
 > 规范参考：[TPCP 1.0](tpcp-1.0.md)、[Python SDK 参考](python-sdk.md)。
 
 ## 1. 接入后的进程关系
@@ -44,13 +44,13 @@
 SDK 位于：
 
 ```text
-sdk/python/training_debugger/
+sdk/python/epochpilot_sdk/
 ```
 
-它只使用 Python 标准库。可以将 `sdk/python` 加入训练环境的 `PYTHONPATH`，或把 `training_debugger` 包复制到你的训练项目。
+它只使用 Python 标准库。可以将 `sdk/python` 加入训练环境的 `PYTHONPATH`，或把 `epochpilot_sdk` 包复制到你的训练项目。
 
 ```python
-from training_debugger import (
+from epochpilot_sdk import (
     InvalidConfiguration,
     RunConfig,
     TrainingDebugger,
@@ -69,7 +69,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from training_debugger import TrainingDebugger, TrainingStopped
+from epochpilot_sdk import TrainingDebugger, TrainingStopped
 from my_training import Trainer
 
 

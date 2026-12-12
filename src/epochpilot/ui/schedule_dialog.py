@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from training_controller.domain.models import Job, Schedule
+from epochpilot.domain.models import Job, Schedule
 
 
 class ScheduleDialog(QDialog):

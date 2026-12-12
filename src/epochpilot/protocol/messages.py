@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_serializer, field_validator
 
-from training_controller.domain.models import ensure_utc
+from epochpilot.domain.models import ensure_utc
 
 PROTOCOL_VERSION = "tpcp/1.0"
 SUPPORTED_PROTOCOL_VERSIONS = frozenset({PROTOCOL_VERSION})

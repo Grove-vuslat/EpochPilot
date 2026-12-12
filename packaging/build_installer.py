@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-ISS_PATH = Path(__file__).resolve().parent / "installer" / "training_controller.iss"
+ISS_PATH = Path(__file__).resolve().parent / "installer" / "epochpilot.iss"
 LICENSE_PATH = Path(__file__).resolve().parent.parent / "LICENSE"
 
 
@@ -41,4 +41,4 @@ def build(
         ],
         check=True,
     )
-    return out_dir / f"TrainingController-{version}-Setup.exe"
+    return out_dir / f"EpochPilot-{version}-Setup.exe"

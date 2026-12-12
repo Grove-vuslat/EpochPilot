@@ -118,7 +118,7 @@ class UpdateService:
             API_TEMPLATE.format(repo=self.repo),
             headers={
                 "Accept": "application/vnd.github+json",
-                "User-Agent": f"training-controller/{self.current_version}",
+                "User-Agent": f"epochpilot/{self.current_version}",
             },
         )
         with urllib.request.urlopen(request, timeout=self.timeout_s) as response:

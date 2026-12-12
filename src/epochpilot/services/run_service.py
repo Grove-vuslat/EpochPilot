@@ -11,16 +11,16 @@ from uuid import uuid4
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from training_controller.domain.models import CheckpointRef, Job, JobConfig, Run
-from training_controller.domain.states import (
+from epochpilot.domain.models import CheckpointRef, Job, JobConfig, Run
+from epochpilot.domain.states import (
     SELF_EVENT_STATES,
     InvalidTransition,
     RunState,
     is_terminal,
     transition,
 )
-from training_controller.process.session import ProcessSession
-from training_controller.protocol.messages import (
+from epochpilot.process.session import ProcessSession
+from epochpilot.protocol.messages import (
     ERROR_CHECKPOINT_INVALID,
     ERROR_CHECKPOINT_NOT_FOUND,
     ERROR_HEARTBEAT_TIMEOUT,
@@ -35,9 +35,9 @@ from training_controller.protocol.messages import (
     Command,
     Event,
 )
-from training_controller.services.estimator import Estimate, ProgressSample, TimeEstimator
-from training_controller.storage.database import Database, utc_now
-from training_controller.storage.repositories import (
+from epochpilot.services.estimator import Estimate, ProgressSample, TimeEstimator
+from epochpilot.storage.database import Database, utc_now
+from epochpilot.storage.repositories import (
     CheckpointRepository,
     JobRepository,
     MetricRepository,

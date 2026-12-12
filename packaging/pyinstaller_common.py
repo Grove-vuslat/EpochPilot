@@ -1,6 +1,6 @@
 """Shared PyInstaller settings used by every platform spec."""
 
-ENTRY_REL = "src/training_controller/app.py"
+ENTRY_REL = "src/epochpilot/app.py"
 
 HIDDENIMPORTS = [
     "apscheduler.triggers.date",

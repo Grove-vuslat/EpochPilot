@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION_FILE = ROOT / "src" / "training_controller" / "version.py"
-REPO_SLUG = "Grove-vuslat/TCP_GroveApp"
+VERSION_FILE = ROOT / "src" / "epochpilot" / "version.py"
+REPO_SLUG = "Grove-vuslat/EpochPilot"
 
 
 def _read_version() -> str:
@@ -47,8 +47,8 @@ def _commands(version: str, tag: str) -> list[str]:
         f"gh release create {tag} --title {version} "
         f"--generate-notes   # 上传安装包资产",
         f"打开 https://github.com/{REPO_SLUG}/releases 核对产物并发布说明",
-        "python -m twine upload dist/release/training_controller-*.whl "
-        "dist/release/training_debugger-*.whl   # 最后一步：需要你自己的 PyPI API Token",
+        "python -m twine upload dist/release/epochpilot-*.whl "
+        "dist/release/epochpilot_sdk-*.whl   # 最后一步：需要你自己的 PyPI API Token",
     ]
 
 

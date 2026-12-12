@@ -1,5 +1,5 @@
 [project]
-name = "training-controller"
+name = "epochpilot"
 dynamic = ["version"]
 description = "Windows desktop controller for Python training processes over TPCP 1.0"
 readme = "README.md"
@@ -22,9 +22,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Grove-vuslat/TCP_GroveApp"
-Source = "https://github.com/Grove-vuslat/TCP_GroveApp"
-"Bug Tracker" = "https://github.com/Grove-vuslat/TCP_GroveApp/issues"
+Homepage = "https://github.com/Grove-vuslat/EpochPilot"
+Source = "https://github.com/Grove-vuslat/EpochPilot"
+"Bug Tracker" = "https://github.com/Grove-vuslat/EpochPilot/issues"
 
 [project.optional-dependencies]
 dev = [
@@ -35,7 +35,7 @@ dev = [
 ]
 
 [project.scripts]
-training-controller = "training_controller.app:main"
+epochpilot = "epochpilot.app:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -45,11 +45,11 @@ build-backend = "setuptools.build_meta"
 license-files = ["LICENSE"]
 
 [tool.setuptools.dynamic]
-version = {attr = "training_controller.version.__version__"}
+version = {attr = "epochpilot.version.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["training_controller*"]
+include = ["epochpilot*"]
 namespaces = false
 
 [tool.pytest.ini_options]

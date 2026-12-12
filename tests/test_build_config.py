@@ -9,7 +9,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
 
 def test_platform_specs_share_the_same_entry_point() -> None:
     common = (PACKAGING / "pyinstaller_common.py").read_text(encoding="utf-8")
-    assert "training_controller" in common
+    assert "epochpilot" in common
     assert "app.py" in common
     for name in ("windows.spec", "macos.spec", "linux.spec"):
         text = (PACKAGING / name).read_text(encoding="utf-8")

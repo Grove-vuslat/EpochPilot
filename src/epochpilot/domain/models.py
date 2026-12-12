@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from training_controller.domain.states import RunState
+from epochpilot.domain.states import RunState
 
 
 def utc_now() -> datetime:

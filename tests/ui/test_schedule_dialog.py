@@ -7,11 +7,11 @@ import pytest
 from PySide6.QtCore import QDateTime
 from PySide6.QtWidgets import QDialog, QMessageBox
 
-from training_controller.domain.models import CheckpointRef, Run, Schedule
-from training_controller.domain.states import RunState
-from training_controller.services.scheduler import ScheduleService
-from training_controller.ui.main_window import MainWindow
-from training_controller.ui.schedule_dialog import ScheduleDialog
+from epochpilot.domain.models import CheckpointRef, Run, Schedule
+from epochpilot.domain.states import RunState
+from epochpilot.services.scheduler import ScheduleService
+from epochpilot.ui.main_window import MainWindow
+from epochpilot.ui.schedule_dialog import ScheduleDialog
 
 NOW = datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
 
@@ -92,7 +92,7 @@ def test_past_time_is_rejected(qtbot, ui_env, monkeypatch):
     qtbot.addWidget(dialog)
     warnings = []
     monkeypatch.setattr(
-        "training_controller.ui.schedule_dialog.QMessageBox.warning",
+        "epochpilot.ui.schedule_dialog.QMessageBox.warning",
         lambda parent, title, text, *args, **kwargs: warnings.append(text),
     )
     dialog.run_at_edit.setDateTime(QDateTime.fromSecsSinceEpoch(int(NOW.timestamp()) - 3600))
@@ -112,7 +112,7 @@ def test_force_termination_needs_confirmation(qtbot, ui_env, monkeypatch):
     dialog.force_check.setChecked(True)
     set_future(dialog)
     monkeypatch.setattr(
-        "training_controller.ui.schedule_dialog.QMessageBox.question",
+        "epochpilot.ui.schedule_dialog.QMessageBox.question",
         lambda *args, **kwargs: QMessageBox.StandardButton.No,
     )
     dialog.accept()
@@ -120,7 +120,7 @@ def test_force_termination_needs_confirmation(qtbot, ui_env, monkeypatch):
     assert dialog.result() != QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(
-        "training_controller.ui.schedule_dialog.QMessageBox.question",
+        "epochpilot.ui.schedule_dialog.QMessageBox.question",
         lambda *args, **kwargs: QMessageBox.StandardButton.Yes,
     )
     dialog.accept()
@@ -145,7 +145,7 @@ def test_schedule_dialog_shows_task_order(qtbot, ui_env):
 def test_job_is_required(qtbot, monkeypatch):
     warnings = []
     monkeypatch.setattr(
-        "training_controller.ui.schedule_dialog.QMessageBox.warning",
+        "epochpilot.ui.schedule_dialog.QMessageBox.warning",
         lambda parent, title, text, *args, **kwargs: warnings.append(text),
     )
     dialog = ScheduleDialog([], now=NOW)
@@ -181,7 +181,7 @@ def test_new_schedule_uses_task_list_only(qtbot, ui_env, monkeypatch):
         def exec(self):
             return QDialog.DialogCode.Rejected
 
-    monkeypatch.setattr("training_controller.ui.main_window.ScheduleDialog", FakeDialog)
+    monkeypatch.setattr("epochpilot.ui.main_window.ScheduleDialog", FakeDialog)
     window.new_schedule_button.click()
 
     assert [job.id for job in captured["jobs"]] == [task_id]

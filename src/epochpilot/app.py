@@ -8,26 +8,26 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths
 from PySide6.QtWidgets import QApplication
 
-from training_controller.services.run_service import RunService
-from training_controller.services.scheduler import ScheduleService
-from training_controller.services.update_service import UpdateService
-from training_controller.storage.database import Database
-from training_controller.ui.main_window import MainWindow
-from training_controller.version import __version__
+from epochpilot.services.run_service import RunService
+from epochpilot.services.scheduler import ScheduleService
+from epochpilot.services.update_service import UpdateService
+from epochpilot.storage.database import Database
+from epochpilot.ui.main_window import MainWindow
+from epochpilot.version import __version__
 
 
 def _database_path() -> Path:
     location = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-    base = Path(location) if location else Path.home() / ".training-controller"
+    base = Path(location) if location else Path.home() / ".epochpilot"
     base.mkdir(parents=True, exist_ok=True)
     return base / "controller.db"
 
 
 def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv if argv is None else argv)
-    app.setApplicationName("Training Process Controller")
+    app.setApplicationName("EpochPilot")
     app.setApplicationVersion(__version__)
-    app.setOrganizationName("TrainingController")
+    app.setOrganizationName("EpochPilot")
 
     db_path = _database_path()
     db = Database(db_path)
@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     schedule_service.restore_pending()
     update_service = UpdateService(
         __version__,
-        "Grove-vuslat/TCP_GroveApp",
+        "Grove-vuslat/EpochPilot",
         db_path.parent / "update-cache.json",
     )
 

@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGING = ROOT / "packaging"
-ISS_PATH = PACKAGING / "installer" / "training_controller.iss"
+ISS_PATH = PACKAGING / "installer" / "epochpilot.iss"
 
 
 def _load_build_installer() -> ModuleType:
@@ -34,7 +34,7 @@ def iss_text() -> str:
 
 def test_installer_is_per_user_and_64_bit(iss_text: str) -> None:
     assert "PrivilegesRequired=lowest" in iss_text
-    assert "{userpf}\\TrainingController" in iss_text
+    assert "{userpf}\\EpochPilot" in iss_text
     assert "ArchitecturesAllowed=x64compatible" in iss_text
 
 
@@ -88,8 +88,8 @@ def test_build_passes_version_and_spec_to_iscc(
 
     args = calls["args"]
     assert "/DMyAppVersion=1.1.0" in args
-    assert any(arg.endswith("training_controller.iss") for arg in args)
-    assert result == tmp_path / "out" / "TrainingController-1.1.0-Setup.exe"
+    assert any(arg.endswith("epochpilot.iss") for arg in args)
+    assert result == tmp_path / "out" / "EpochPilot-1.1.0-Setup.exe"
 
 
 def test_build_requires_inno_setup(

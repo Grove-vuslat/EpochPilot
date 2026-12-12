@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from training_debugger.client import (
+from epochpilot_sdk.client import (
     InvalidConfiguration,
     TrainingDebugger,
     TrainingStopped,

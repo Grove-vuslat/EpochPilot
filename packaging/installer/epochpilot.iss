@@ -1,16 +1,16 @@
 ; Inno Setup script for the Windows desktop controller.
 ; Per-user install: no administrator rights, and the uninstaller never deletes user data.
 
-#define MyAppName "Training Process Controller"
+#define MyAppName "EpochPilot"
 #define MyAppPublisher "Grove-vuslat"
-#define MyAppExeName "TrainingController.exe"
+#define MyAppExeName "EpochPilot.exe"
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif
 
 #ifndef SourceDir
-  #define SourceDir "..\..\dist\TrainingController"
+  #define SourceDir "..\..\dist\EpochPilot"
 #endif
 
 [Setup]
@@ -18,7 +18,7 @@ AppId={{A0B39E52-6C7F-4B4C-9E52-2F0D7C1A8B31}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={userpf}\TrainingController
+DefaultDirName={userpf}\EpochPilot
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -26,7 +26,7 @@ LicenseFile={#SourceDir}\LICENSE
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=.
-OutputBaseFilename=TrainingController-{#MyAppVersion}-Setup
+OutputBaseFilename=EpochPilot-{#MyAppVersion}-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from training_controller.domain.models import (
+from epochpilot.domain.models import (
     CheckpointRef,
     Job,
     JobConfig,
@@ -17,9 +17,9 @@ from training_controller.domain.models import (
     RunConfig,
     Schedule,
 )
-from training_controller.domain.states import RunState
-from training_controller.storage.database import SCHEMA_VERSION, Database
-from training_controller.storage.repositories import (
+from epochpilot.domain.states import RunState
+from epochpilot.storage.database import SCHEMA_VERSION, Database
+from epochpilot.storage.repositories import (
     CheckpointRepository,
     JobRepository,
     MetricRepository,

@@ -25,17 +25,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from training_controller.domain.models import Run
-from training_controller.domain.states import RunState
-from training_controller.protocol.messages import ERROR_HEARTBEAT_TIMEOUT
-from training_controller.services.run_service import RunService, RunServiceError
-from training_controller.services.scheduler import ScheduleService, ScheduleServiceError
-from training_controller.services.update_service import UpdateInfo, UpdateService
-from training_controller.ui.config_panel import ConfigPanel
-from training_controller.ui.dashboard import STATE_TEXT, Dashboard
-from training_controller.ui.schedule_dialog import ScheduleDialog
-from training_controller.ui.task_list import TaskListWidget
-from training_controller.ui.update_banner import UpdateBanner
+from epochpilot.domain.models import Run
+from epochpilot.domain.states import RunState
+from epochpilot.protocol.messages import ERROR_HEARTBEAT_TIMEOUT
+from epochpilot.services.run_service import RunService, RunServiceError
+from epochpilot.services.scheduler import ScheduleService, ScheduleServiceError
+from epochpilot.services.update_service import UpdateInfo, UpdateService
+from epochpilot.ui.config_panel import ConfigPanel
+from epochpilot.ui.dashboard import STATE_TEXT, Dashboard
+from epochpilot.ui.schedule_dialog import ScheduleDialog
+from epochpilot.ui.task_list import TaskListWidget
+from epochpilot.ui.update_banner import UpdateBanner
 
 LOG_MAX_BLOCKS = 5000
 
@@ -66,7 +66,7 @@ class MainWindow(QMainWindow):
         self.run_service = run_service
         self.schedule_service = schedule_service
         self.update_service = update_service
-        self.setWindowTitle("Training Process Controller")
+        self.setWindowTitle("EpochPilot")
         self.resize(1200, 820)
 
         self.config_panel = ConfigPanel()

@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtCore import QObject, Signal
 
-from training_controller.domain.models import JobConfig, RunConfig
-from training_controller.services.run_service import RunService
-from training_controller.storage.database import Database
+from epochpilot.domain.models import JobConfig, RunConfig
+from epochpilot.services.run_service import RunService
+from epochpilot.storage.database import Database
 
 NOW = datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
 
@@ -103,7 +103,7 @@ class UiEnv(SimpleNamespace):
         return run_id, session, job_id
 
     def emit(self, session: FakeSession, name: str, seq: int, run_id, payload=None):
-        from training_controller.protocol.messages import PROTOCOL_VERSION, Event
+        from epochpilot.protocol.messages import PROTOCOL_VERSION, Event
 
         session.event_received.emit(
             Event(

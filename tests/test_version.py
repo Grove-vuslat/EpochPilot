@@ -3,7 +3,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from training_controller.version import __version__
+from epochpilot.version import __version__
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -18,11 +18,11 @@ def test_pyproject_reads_version_from_single_source() -> None:
     assert "version" not in data["project"]
     assert data["project"]["dynamic"] == ["version"]
     assert data["tool"]["setuptools"]["dynamic"]["version"] == {
-        "attr": "training_controller.version.__version__"
+        "attr": "epochpilot.version.__version__"
     }
 
 
 def test_app_uses_version_module() -> None:
-    source = (ROOT / "src" / "training_controller" / "app.py").read_text(encoding="utf-8")
+    source = (ROOT / "src" / "epochpilot" / "app.py").read_text(encoding="utf-8")
     assert "setApplicationVersion(__version__)" in source
     assert '"1.0.0"' not in source

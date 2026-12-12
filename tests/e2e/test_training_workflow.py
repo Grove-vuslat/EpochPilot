@@ -11,18 +11,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from training_controller.domain.models import CheckpointRef, JobConfig, Run, RunConfig, Schedule
-from training_controller.domain.states import RunState
-from training_controller.process.session import ProcessSession
-from training_controller.protocol.messages import (
+from epochpilot.domain.models import CheckpointRef, JobConfig, Run, RunConfig, Schedule
+from epochpilot.domain.states import RunState
+from epochpilot.process.session import ProcessSession
+from epochpilot.protocol.messages import (
     ERROR_HEARTBEAT_TIMEOUT,
     ERROR_PROTOCOL,
     ERROR_TRAINING_ERROR,
 )
-from training_controller.services.run_service import RunService
-from training_controller.services.scheduler import ScheduleService
-from training_controller.storage.database import Database, utc_now
-from training_controller.ui.main_window import MainWindow
+from epochpilot.services.run_service import RunService
+from epochpilot.services.scheduler import ScheduleService
+from epochpilot.storage.database import Database, utc_now
+from epochpilot.ui.main_window import MainWindow
 
 pytestmark = pytest.mark.e2e
 

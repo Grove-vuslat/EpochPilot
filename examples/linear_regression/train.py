@@ -24,7 +24,7 @@ _REPO_SDK = Path(__file__).resolve().parents[2] / "sdk" / "python"
 if _REPO_SDK.is_dir():
     sys.path.insert(0, str(_REPO_SDK))
 
-from training_debugger import RunConfig, TrainingDebugger, TrainingStopped  # noqa: E402
+from epochpilot_sdk import RunConfig, TrainingDebugger, TrainingStopped  # noqa: E402
 
 N_SAMPLES = 256
 TRUE_WEIGHT = 2.0
