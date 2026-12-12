@@ -157,3 +157,15 @@ def test_iscc_falls_back_to_the_standard_install_locations(
     monkeypatch.setattr(build_installer.shutil, "which", lambda _name: None)
 
     assert build_installer._resolve_iscc("ISCC.exe", candidates=[candidate]) == str(candidate)
+
+
+def test_explicit_iscc_path_is_not_replaced_by_standard_locations(
+    build_installer: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    candidate = tmp_path / "Inno Setup 6" / "ISCC.exe"
+    candidate.parent.mkdir(parents=True)
+    candidate.write_text("", encoding="utf-8")
+    monkeypatch.setattr(build_installer.shutil, "which", lambda _name: None)
+
+    with pytest.raises(FileNotFoundError):
+        build_installer._resolve_iscc(str(tmp_path / "missing.exe"), candidates=[candidate])

@@ -19,7 +19,14 @@ def _resolve_iscc(iscc: str, candidates: tuple[Path, ...] | list[Path] = STANDAR
     found = shutil.which(iscc)
     if found:
         return found
-    for path in (Path(iscc), *candidates):
+    explicit = Path(iscc)
+    if explicit.is_file():
+        return str(explicit)
+    if explicit.name != iscc:
+        raise FileNotFoundError(
+            f"ISCC not found: {iscc!r}. Install Inno Setup 6 or pass an explicit path."
+        )
+    for path in candidates:
         if path.is_file():
             return str(path)
     raise FileNotFoundError(
