@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 把 Training Process Controller 从"需改造脚本的 Windows 协议控制器"演进为"零改造、跨平台的本地训练控制台"，在 24 个月内累计达到 100 万次下载（PyPI 安装数 + 签名安装包下载）。
+**Goal:** 把 EpochPilot 从"需改造脚本的 Windows 协议控制器"演进为"零改造、跨平台的本地训练控制台"，在 24 个月内累计达到 100 万次下载（PyPI 安装数 + 签名安装包下载）。
 
 **Architecture:** 三个阶段递进。阶段 0 只动仓库外围（许可证、包元数据、构建/安装/签名/发布、CI、更新提示），不改协议、状态机与 SQLite schema；阶段 1 引入"零改造 shim + 框架回调 + 模板库 + 报告分享"，此时才允许新增 `control_mode` 并做 schema 迁移；阶段 2 引入 SSH 传输、队列/并发与外部渠道。TPCP 高可靠路径在全程保持不变，零改造是显式降级模式。
 
-**Tech Stack:** Python 3.11+、PySide6、pyqtgraph、pydantic、APScheduler、PyInstaller、Inno Setup、GitHub Actions、TPCP 1.0、training_debugger SDK（仅标准库）。
+**Tech Stack:** Python 3.11+、PySide6、pyqtgraph、pydantic、APScheduler、PyInstaller、Inno Setup、GitHub Actions、TPCP 1.0、epochpilot_sdk SDK（仅标准库）。
 
 **Spec:** 本次对话中确认的方案（无独立 spec 文件）。阶段 0 的约束来源为 [docs/architecture.md](../../architecture.md) §15–17、[docs/protocol/tpcp-1.0.md](../../protocol/tpcp-1.0.md) 与 [README.md](../../../README.md)。
 
@@ -38,7 +38,7 @@
 |---|---|
 | 主攻方向 | 零改造的跨平台本地训练控制台；SSH 远程作为阶段 2 增量 |
 | 许可证 | Apache-2.0（仓库当前无 LICENSE，法律上不可自由再分发） |
-| 下载口径 | PyPI 安装数（`training-controller` + `training-debugger`）+ 签名安装包下载合计 |
+| 下载口径 | PyPI 安装数（`epochpilot` + `epochpilot-sdk`）+ 签名安装包下载合计 |
 | 遥测 | 不做。因此"首次启动数"不可得，用 GitHub 下载数、PyPI 统计、Issue/讨论活跃度作代理 |
 
 ## 2. 现状硬阻碍（证据）
@@ -68,7 +68,7 @@
 阶段 1 的每个子系统都是独立可交付物，必须各自有 spec 与计划；本文件不写任务级步骤，因为其设计尚未定稿。
 
 ### 1A 零改造 shim（阶段 1 的核心）
-- **目标**：`python -m training_controller.shim 你的脚本.py` 让任意脚本获得启动/暂停/继续/停止/曲线/日志，不改一行用户代码。
+- **目标**：`python -m epochpilot.shim 你的脚本.py` 让任意脚本获得启动/暂停/继续/停止/曲线/日志，不改一行用户代码。
 - **必须先定的决策**：
   - 挂起/恢复实现：Windows `NtSuspendProcess`/`NtResumeProcess`（ctypes），POSIX `SIGSTOP`/`SIGCONT`；明确"暂停不是安全点"的语义与 UI 措辞。
   - 指标合成规则：tqdm、Keras `Epoch x/y`、Lightning、HF Trainer、通用 `loss:` 正则集；解析失败时降级为"只显示日志"，不得误报。
@@ -78,7 +78,7 @@
 
 ### 1B 框架回调包
 - **目标**：为 Lightning、HF Trainer、Keras、kohya-sd-scripts、LLaMA-Factory 提供保留安全点与完整检查点语义的回调/插件。
-- **必须先定的决策**：每个回调的最小接入点与 `capabilities` 声明；作为 `training-debugger` 的 extras 还是独立包；与 shim 模式在 UI 上的区分。
+- **必须先定的决策**：每个回调的最小接入点与 `capabilities` 声明；作为 `epochpilot-sdk` 的 extras 还是独立包；与 shim 模式在 UI 上的区分。
 - **门槛**：5 个回调各有端到端用例（暂停后 Step 不增长、停止后检查点可续训）。
 
 ### 1C 训练报告导出与分享
