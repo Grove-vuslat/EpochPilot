@@ -31,6 +31,7 @@ dev = [
     "pytest>=8",
     "pytest-qt>=4.4",
     "pyinstaller>=6.10",
+    "twine>=5",
 ]
 
 [project.scripts]
