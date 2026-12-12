@@ -42,13 +42,13 @@ def _commands(version: str, tag: str) -> list[str]:
     return [
         "python -m pip wheel . --no-deps -w dist/release",
         "python -m pip wheel sdk/python --no-deps -w dist/release",
-        "python -m twine upload dist/release/training_controller-*.whl "
-        "dist/release/training_debugger-*.whl   # 需要你自己的 PyPI API Token",
         f"git tag {tag}",
         f"git push origin {tag}   # 触发 GitHub Actions 构建三平台安装包",
         f"gh release create {tag} --title {version} "
-        f"--notes-file docs/release/RELEASE_NOTES-{version}.md   # 上传安装包资产",
+        f"--generate-notes   # 上传安装包资产",
         f"打开 https://github.com/{REPO_SLUG}/releases 核对产物并发布说明",
+        "python -m twine upload dist/release/training_controller-*.whl "
+        "dist/release/training_debugger-*.whl   # 最后一步：需要你自己的 PyPI API Token",
     ]
 
 

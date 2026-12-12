@@ -32,10 +32,35 @@ def database_path() -> Path:
     return base / "controller.db"
 
 
+def _set_aside_database(db: Path) -> Path | None:
+    """Move any existing database (and stale sidecars) out of the way.
+
+    Returns the backup path when a database already existed, so a developer's
+    real history is restored after the smoke run.
+    """
+    for suffix in ("-wal", "-shm"):
+        sidecar = db.with_name(db.name + suffix)
+        if sidecar.exists():
+            sidecar.unlink()
+    if db.exists():
+        backup = db.with_name(db.name + ".smoke-backup")
+        db.replace(backup)
+        return backup
+    return None
+
+
+def _restore_database(db: Path, backup: Path | None) -> None:
+    for suffix in ("", "-wal", "-shm"):
+        candidate = db.with_name(db.name + suffix)
+        if candidate.exists():
+            candidate.unlink()
+    if backup is not None and backup.exists():
+        backup.replace(db)
+
+
 def wait_for_database(exe: Path, timeout_s: float = 20.0) -> bool:
     db = database_path()
-    if db.exists():
-        db.unlink()
+    backup = _set_aside_database(db)
     env = dict(os.environ)
     env.setdefault("QT_QPA_PLATFORM", "offscreen")
     proc = subprocess.Popen([str(exe)], env=env)
@@ -54,6 +79,7 @@ def wait_for_database(exe: Path, timeout_s: float = 20.0) -> bool:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             proc.kill()
+        _restore_database(db, backup)
 
 
 def main(argv: list[str]) -> int:

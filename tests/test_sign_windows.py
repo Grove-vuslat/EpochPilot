@@ -77,6 +77,42 @@ def test_missing_signtool_is_not_fatal(
     assert sign_module.sign(tmp_path / "app.exe", pfx="cert.pfx", password="secret") is False
 
 
+def test_env_credentials_are_used(
+    sign_module: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: dict[str, list[str]] = {}
+
+    def fake_run(args: list[str], check: bool) -> None:
+        captured["args"] = args
+
+    monkeypatch.setattr(sign_module.subprocess, "run", fake_run)
+    monkeypatch.setenv("TPC_SIGN_PFX", "env-cert.pfx")
+    monkeypatch.setenv("TPC_SIGN_PFX_PASSWORD", "env-secret")
+
+    assert sign_module.sign(tmp_path / "app.exe") is True
+    assert "env-cert.pfx" in captured["args"]
+    assert "env-secret" in captured["args"]
+
+
+def test_cli_signs_the_given_executable(
+    sign_module: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sign_module.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setenv("TPC_SIGN_PFX", "env-cert.pfx")
+    monkeypatch.setenv("TPC_SIGN_PFX_PASSWORD", "env-secret")
+
+    assert sign_module.main(["prog", str(tmp_path / "app.exe")]) == 0
+
+
+def test_cli_without_credentials_reports_skipped(
+    sign_module: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("TPC_SIGN_PFX", raising=False)
+    monkeypatch.delenv("TPC_SIGN_PFX_PASSWORD", raising=False)
+
+    assert sign_module.main(["prog", str(tmp_path / "app.exe")]) == 2
+
+
 def test_readme_explains_unsigned_install() -> None:
     text = README.read_text(encoding="utf-8")
     assert "未知发布者" in text

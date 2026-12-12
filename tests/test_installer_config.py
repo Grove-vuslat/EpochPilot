@@ -47,6 +47,30 @@ def test_installer_has_no_hardcoded_drive_paths(iss_text: str) -> None:
     assert re.search(r"[A-Za-z]:\\", iss_text) is None
 
 
+def test_installer_uses_only_bundled_languages(iss_text: str) -> None:
+    # ChineseSimplified.isl ships separately from Inno Setup, so ISCC would fail.
+    assert "ChineseSimplified" not in iss_text
+
+
+def test_installer_shows_the_license(iss_text: str) -> None:
+    assert "LicenseFile=" in iss_text
+
+
+def test_build_copies_license_into_dist(
+    build_installer: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_iscc = tmp_path / "ISCC.exe"
+    fake_iscc.write_text("", encoding="utf-8")
+    monkeypatch.setattr(build_installer.subprocess, "run", lambda *a, **k: None)
+    dist = tmp_path / "dist"
+
+    build_installer.build(dist, "1.1.0", tmp_path / "out", iscc=str(fake_iscc))
+
+    license_text = (dist / "LICENSE").read_text(encoding="utf-8")
+    assert license_text.lstrip().startswith("Apache License")
+
+
+
 def test_build_passes_version_and_spec_to_iscc(
     build_installer: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

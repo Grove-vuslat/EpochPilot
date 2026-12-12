@@ -72,7 +72,10 @@ def test_consistent_inputs_pass(release: ModuleType, tmp_path: Path) -> None:
 
 
 def test_main_prints_commands_and_never_publishes(
-    release: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    release: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     calls: list[tuple[tuple, dict]] = []
     monkeypatch.setattr(
@@ -84,6 +87,24 @@ def test_main_prints_commands_and_never_publishes(
 
     assert code == 0
     assert calls == []
-    recorded = repr(calls).lower()
-    for forbidden in ("push", "gh release", "twine upload"):
-        assert forbidden not in recorded
+    out = capsys.readouterr().out
+    assert "python -m twine upload" in out
+    assert "git push" in out
+
+
+def test_tag_and_ci_precede_the_irreversible_pypi_upload(
+    release: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: None)
+    changelog = _changelog(tmp_path, "## 1.1.0\n\n- release\n")
+
+    assert release.main(["1.1.0", "v1.1.0", str(changelog)]) == 0
+
+    out = capsys.readouterr().out
+    assert out.index("git tag") < out.index("git push") < out.index("twine upload")
+    assert "--notes-file" not in out
+    assert "--generate-notes" in out
+

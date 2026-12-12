@@ -36,3 +36,25 @@ def test_workflow_smoke_runs_the_bundle_offscreen() -> None:
     assert "QT_QPA_PLATFORM" in text
     assert "offscreen" in text
     assert "packaging/smoke_test.py" in text
+
+
+def test_workflow_builds_the_windows_installer() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "innosetup" in text.lower()
+    assert "packaging/build_installer.py" in text
+
+
+def test_workflow_macos_archive_preserves_symlinks() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "ditto" in text
+
+
+def test_workflow_artifacts_carry_the_version() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "steps.version.outputs.version" in text
+
+
+def test_workflow_ships_the_license() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "LICENSE" in text
+

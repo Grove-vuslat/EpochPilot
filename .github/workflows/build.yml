@@ -37,6 +37,12 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest -q
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(python -c "import sys; sys.path.insert(0, 'src'); from training_controller.version import __version__; print(__version__)")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build bundle
         shell: bash
         run: python -m PyInstaller --noconfirm ${{ matrix.spec }}
@@ -48,18 +54,29 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         shell: bash
         run: python packaging/smoke_test.py ${{ matrix.platform }}
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        run: choco install innosetup --no-progress -y
+      - name: Copy license into bundle
+        shell: bash
+        run: cp LICENSE dist/TrainingController/LICENSE
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: python packaging/build_installer.py dist/TrainingController "${{ steps.version.outputs.version }}" release
       - name: Package artifact
         shell: bash
         run: |
+          VERSION="${{ steps.version.outputs.version }}"
           mkdir -p release
           if [ "${{ matrix.platform }}" = "windows" ]; then
-            python -c "import shutil; shutil.make_archive('release/TrainingController-windows', 'zip', 'dist', 'TrainingController')"
+            python -c "import shutil; shutil.make_archive('release/TrainingController-$VERSION-windows', 'zip', 'dist', 'TrainingController')"
           elif [ "${{ matrix.platform }}" = "macos" ]; then
-            python -c "import shutil; shutil.make_archive('release/TrainingController-macos', 'zip', 'dist', 'TrainingController.app')"
+            ditto -c -k --sequesterRsrc --keepParent dist/TrainingController.app "release/TrainingController-$VERSION-macos.zip"
           else
-            tar -czf release/TrainingController-linux.tar.gz -C dist TrainingController
+            tar -czf "release/TrainingController-$VERSION-linux.tar.gz" -C dist TrainingController
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: TrainingController-${{ matrix.platform }}
+          name: TrainingController-${{ steps.version.outputs.version }}-${{ matrix.platform }}
           path: release/*

@@ -56,6 +56,7 @@ UNUSED_BUNDLE_SUBSTRINGS = [
     "networkinformation",
     "opengl32sw",
     "libcrypto-3-x64",
+    "libssl-3-x64",
     "qpdf",
 ]
 

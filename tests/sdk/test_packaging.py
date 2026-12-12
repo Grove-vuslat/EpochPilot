@@ -32,6 +32,13 @@ def test_sdk_package_discovery_covers_training_debugger() -> None:
     assert find["include"] == ["training_debugger*"]
 
 
+def test_sdk_ships_the_apache_license() -> None:
+    license_path = SDK_ROOT / "LICENSE"
+    assert license_path.is_file()
+    assert license_path.read_text(encoding="utf-8").lstrip().startswith("Apache License")
+    assert _pyproject()["tool"]["setuptools"]["license-files"] == ["LICENSE"]
+
+
 def test_sdk_imports_without_repo_paths(tmp_path: Path) -> None:
     env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
     env["PYTHONPATH"] = str(SDK_ROOT)

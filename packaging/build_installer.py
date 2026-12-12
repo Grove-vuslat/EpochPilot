@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 ISS_PATH = Path(__file__).resolve().parent / "installer" / "training_controller.iss"
+LICENSE_PATH = Path(__file__).resolve().parent.parent / "LICENSE"
 
 
 def _resolve_iscc(iscc: str) -> str:
@@ -25,6 +26,9 @@ def build(
     dist_dir: Path, version: str, out_dir: Path, iscc: str = "ISCC.exe"
 ) -> Path:
     iscc_path = _resolve_iscc(iscc)
+    dist_dir = Path(dist_dir)
+    dist_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(LICENSE_PATH, dist_dir / "LICENSE")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     subprocess.run(

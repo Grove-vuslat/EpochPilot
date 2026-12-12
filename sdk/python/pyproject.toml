@@ -23,6 +23,9 @@ Homepage = "https://github.com/Grove-vuslat/TCP_GroveApp"
 Source = "https://github.com/Grove-vuslat/TCP_GroveApp"
 "Bug Tracker" = "https://github.com/Grove-vuslat/TCP_GroveApp/issues"
 
+[tool.setuptools]
+license-files = ["LICENSE"]
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["training_debugger*"]
