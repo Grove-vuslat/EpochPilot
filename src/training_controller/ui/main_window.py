@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QTextCursor
+import threading
+
+from PySide6.QtCore import QUrl, Qt, Signal
+from PySide6.QtGui import QDesktopServices, QTextCursor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -28,10 +30,12 @@ from training_controller.domain.states import RunState
 from training_controller.protocol.messages import ERROR_HEARTBEAT_TIMEOUT
 from training_controller.services.run_service import RunService, RunServiceError
 from training_controller.services.scheduler import ScheduleService, ScheduleServiceError
+from training_controller.services.update_service import UpdateInfo, UpdateService
 from training_controller.ui.config_panel import ConfigPanel
 from training_controller.ui.dashboard import STATE_TEXT, Dashboard
 from training_controller.ui.schedule_dialog import ScheduleDialog
 from training_controller.ui.task_list import TaskListWidget
+from training_controller.ui.update_banner import UpdateBanner
 
 LOG_MAX_BLOCKS = 5000
 
@@ -48,15 +52,20 @@ SCHEDULE_KIND_TEXT = {"start": "开始", "stop": "停止"}
 
 
 class MainWindow(QMainWindow):
+    update_checked = Signal(object)
+
     def __init__(
         self,
         run_service: RunService,
         schedule_service: ScheduleService | None = None,
         parent: QWidget | None = None,
+        *,
+        update_service: UpdateService | None = None,
     ) -> None:
         super().__init__(parent)
         self.run_service = run_service
         self.schedule_service = schedule_service
+        self.update_service = update_service
         self.setWindowTitle("Training Process Controller")
         self.resize(1200, 820)
 
@@ -114,7 +123,17 @@ class MainWindow(QMainWindow):
         splitter.addWidget(left)
         splitter.addWidget(right)
         splitter.setSizes([360, 900])
-        self.setCentralWidget(splitter)
+
+        self.update_banner = UpdateBanner()
+        central = QWidget()
+        central_layout = QVBoxLayout(central)
+        central_layout.setContentsMargins(0, 0, 0, 0)
+        central_layout.addWidget(self.update_banner)
+        central_layout.addWidget(splitter, 1)
+        self.setCentralWidget(central)
+
+        self.update_checked.connect(self._on_update_checked)
+        self.update_banner.open_requested.connect(self._open_update_url)
 
         self.dashboard.start_requested.connect(self._on_start)
         self.dashboard.continue_requested.connect(self._on_continue)
@@ -147,6 +166,24 @@ class MainWindow(QMainWindow):
         self.refresh_schedules()
         self._refresh_dashboard()
         self.dashboard.set_estimate(None)
+
+    # --- update check -----------------------------------------------------
+
+    def start_update_check(self) -> None:
+        if self.update_service is None:
+            return
+        threading.Thread(target=self._check_for_updates, daemon=True).start()
+
+    def _check_for_updates(self) -> None:
+        self.update_checked.emit(self.update_service.check())
+
+    def _on_update_checked(self, info: UpdateInfo | None) -> None:
+        if info is not None:
+            self.update_banner.show_update(info)
+
+    def _open_update_url(self, url: str) -> None:
+        if url:
+            QDesktopServices.openUrl(QUrl(url))
 
     # --- user intents -----------------------------------------------------
 

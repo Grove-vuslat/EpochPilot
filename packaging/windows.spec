@@ -1,53 +1,27 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller recipe for the Windows desktop controller (one-folder build)."""
 
+import sys
 from pathlib import Path
 
-ROOT = Path(SPECPATH).resolve().parent
-SRC = ROOT / "src"
-ENTRY = SRC / "training_controller" / "app.py"
-
-hiddenimports = [
-    "apscheduler.triggers.date",
-    "apscheduler.executors.pool",
-    "apscheduler.jobstores.memory",
-]
+SPEC_DIR = Path(SPECPATH).resolve()
+ROOT = SPEC_DIR.parent
+sys.path.insert(0, str(SPEC_DIR))
+from pyinstaller_common import ENTRY_REL, EXCLUDES, HIDDENIMPORTS, prune_toc  # noqa: E402
 
 a = Analysis(
-    [str(ENTRY)],
-    pathex=[str(SRC)],
+    [str(ROOT / ENTRY_REL)],
+    pathex=[str(ROOT / "src")],
     binaries=[],
     datas=[],
-    hiddenimports=hiddenimports,
+    hiddenimports=HIDDENIMPORTS,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[
-        "pytest",
-        "pytestqt",
-        "_pytest",
-        "tkinter",
-        "torch",
-        "torchvision",
-        "pandas",
-        "scipy",
-        "matplotlib",
-        "networkx",
-        "numba",
-        "onnxruntime",
-        "pyarrow",
-        "triton",
-        "llvmlite",
-        "sympy",
-        "fsspec",
-        "PIL",
-        "lxml",
-        "cryptography",
-        "tensorboard",
-        "sklearn",
-    ],
+    excludes=EXCLUDES,
     noarchive=False,
 )
+binaries, datas = prune_toc(a.binaries, a.datas)
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -69,8 +43,8 @@ exe = EXE(
 )
 coll = COLLECT(
     exe,
-    a.binaries,
-    a.datas,
+    binaries,
+    datas,
     strip=False,
     upx=False,
     upx_exclude=[],

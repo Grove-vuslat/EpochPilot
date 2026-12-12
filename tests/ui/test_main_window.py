@@ -341,3 +341,45 @@ def test_stop_timeout_reveals_force_and_requires_confirmation(qtbot, ui_env, mon
     window.force_button.click()
     assert session.terminated == 1
     assert ui_env.service.runs.get(run_id).state is RunState.FAILED
+
+
+# --- update banner --------------------------------------------------------
+
+
+class _FakeUpdateService:
+    def __init__(self, info) -> None:
+        self.info = info
+        self.calls = 0
+
+    def check(self):
+        self.calls += 1
+        return self.info
+
+
+def test_update_banner_shows_new_version_without_touching_controls(qtbot, ui_env):
+    from training_controller.services.update_service import UpdateInfo
+
+    info = UpdateInfo(current="1.1.0", latest="1.2.0", url="https://example/r")
+    window = MainWindow(ui_env.service, update_service=_FakeUpdateService(info))
+    qtbot.addWidget(window)
+    window.show()
+
+    controls = (
+        "start_button",
+        "continue_button",
+        "pause_button",
+        "resume_button",
+        "stop_button",
+        "force_button",
+    )
+    before = {name: getattr(window, name).isEnabled() for name in controls}
+
+    window.update_checked.emit(None)
+    assert window.update_banner.isHidden() is True
+
+    window.update_checked.emit(info)
+    assert "1.2.0" in window.update_banner.label.text()
+    assert window.update_banner.isHidden() is False
+
+    after = {name: getattr(window, name).isEnabled() for name in controls}
+    assert after == before
