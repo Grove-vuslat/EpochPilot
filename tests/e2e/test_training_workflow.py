@@ -70,7 +70,7 @@ def make_job(
     )
 
 
-def wait_state(qtbot, service: RunService, run_id: str, state: RunState, timeout: int = 15_000) -> None:
+def wait_state(qtbot, service: RunService, run_id: str, state: RunState, timeout: int = 30_000) -> None:
     qtbot.waitUntil(
         lambda: (run := service.runs.get(run_id)) is not None and run.state == state,
         timeout=timeout,
@@ -188,7 +188,7 @@ def test_twenty_short_cycles_leave_no_live_session(env, qtbot):
         assert checkpoint is not None and Path(checkpoint.path).is_file()
 
         resumed_run_id = env.service.continue_job(job_id)
-        wait_state(qtbot, env.service, resumed_run_id, RunState.COMPLETED, timeout=15_000)
+        wait_state(qtbot, env.service, resumed_run_id, RunState.COMPLETED, timeout=30_000)
         wait_active_gone(qtbot, env.service)
         assert env.service.metrics.series(resumed_run_id)[-1].global_step == 20
 

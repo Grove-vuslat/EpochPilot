@@ -6,6 +6,7 @@ import sys
 import threading
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +19,8 @@ from training_debugger.client import (
 
 PROTOCOL = "tpcp/1.0"
 RUN_ID = "run-1"
+# Must be absolute on every OS; "C:/..." is not absolute on POSIX.
+RESUME_PATH = str(Path(__file__).resolve().parent / "checkpoints" / "model.pt")
 PARAMETERS = {
     "learning_rate": 0.01,
     "loss_function": "mse",
@@ -211,7 +214,7 @@ def test_handshake_sends_hello_and_starts_heartbeat(sdk_env):
 
 def test_wait_for_start_returns_config_and_sends_ready(sdk_env):
     debugger = sdk_env.make()
-    config = start_debugger(sdk_env, debugger, resume_from="C:/ckpt/model.pt")
+    config = start_debugger(sdk_env, debugger, resume_from=RESUME_PATH)
 
     assert config.learning_rate == 0.01
     assert config.loss_function == "mse"
@@ -220,7 +223,7 @@ def test_wait_for_start_returns_config_and_sends_ready(sdk_env):
     assert config.max_steps == 10
     assert config.seed == 1
     assert config.extra == {"hidden": 8}
-    assert config.resume_from == "C:/ckpt/model.pt"
+    assert config.resume_from == RESUME_PATH
 
     ready = wait_for_message(sdk_env.out, "ready")
     assert ready["run_id"] == RUN_ID
@@ -299,7 +302,7 @@ def test_report_events_share_run_id_and_increment_seq(sdk_env):
 
 def test_first_poll_sends_resumed_with_loaded_step(sdk_env):
     debugger = sdk_env.make()
-    start_debugger(sdk_env, debugger, resume_from="C:/ckpt/model.pt")
+    start_debugger(sdk_env, debugger, resume_from=RESUME_PATH)
 
     debugger.poll(40)
 
