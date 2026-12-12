@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "training-debugger"
+version = "1.0.0"
+description = "Training-side Python SDK for the Training Process Control Protocol (TPCP) 1.0"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://github.com/Grove-vuslat/TCP_GroveApp"
+Source = "https://github.com/Grove-vuslat/TCP_GroveApp"
+"Bug Tracker" = "https://github.com/Grove-vuslat/TCP_GroveApp/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["training_debugger*"]
+namespaces = false
