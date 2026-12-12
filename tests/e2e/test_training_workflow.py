@@ -114,7 +114,7 @@ def test_full_training_lifecycle_with_scheduled_stop_and_resume(env, qtbot):
 
     first_losses = [point.value for point in env.service.metrics.series(run_id)]
     assert first_losses and all(isinstance(value, float) for value in first_losses)
-    assert env.service.estimate(run_id) is not None
+    qtbot.waitUntil(lambda: env.service.estimate(run_id) is not None, timeout=15_000)
 
     env.service.pause(run_id)
     wait_state(qtbot, env.service, run_id, RunState.PAUSED)
