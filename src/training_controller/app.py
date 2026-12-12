@@ -12,6 +12,7 @@ from training_controller.services.run_service import RunService
 from training_controller.services.scheduler import ScheduleService
 from training_controller.storage.database import Database
 from training_controller.ui.main_window import MainWindow
+from training_controller.version import __version__
 
 
 def _database_path() -> Path:
@@ -24,7 +25,7 @@ def _database_path() -> Path:
 def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv if argv is None else argv)
     app.setApplicationName("Training Process Controller")
-    app.setApplicationVersion("1.0.0")
+    app.setApplicationVersion(__version__)
     app.setOrganizationName("TrainingController")
 
     db = Database(_database_path())

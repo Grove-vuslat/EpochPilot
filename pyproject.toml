@@ -1,6 +1,6 @@
 [project]
 name = "training-controller"
-version = "1.0.0"
+dynamic = ["version"]
 description = "Windows desktop controller for Python training processes over TPCP 1.0"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -42,6 +42,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 license-files = ["LICENSE"]
+
+[tool.setuptools.dynamic]
+version = {attr = "training_controller.version.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
