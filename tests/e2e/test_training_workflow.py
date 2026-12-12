@@ -169,7 +169,7 @@ def test_full_training_lifecycle_with_scheduled_stop_and_resume(env, qtbot):
 def test_twenty_short_cycles_leave_no_live_session(env, qtbot):
     for cycle in range(20):
         job_id = env.service.add_task(
-            make_job(EXAMPLE_SCRIPT, env.tmp_path, max_steps=20, step_delay=0.01, checkpoint_every=2),
+            make_job(EXAMPLE_SCRIPT, env.tmp_path, max_steps=40, step_delay=0.05, checkpoint_every=2),
             name=f"cycle {cycle}",
         )
         env.service.promote_task(job_id)
@@ -190,7 +190,7 @@ def test_twenty_short_cycles_leave_no_live_session(env, qtbot):
         resumed_run_id = env.service.continue_job(job_id)
         wait_state(qtbot, env.service, resumed_run_id, RunState.COMPLETED, timeout=30_000)
         wait_active_gone(qtbot, env.service)
-        assert env.service.metrics.series(resumed_run_id)[-1].global_step == 20
+        assert env.service.metrics.series(resumed_run_id)[-1].global_step == 40
 
     assert env.service.active_run() is None
 

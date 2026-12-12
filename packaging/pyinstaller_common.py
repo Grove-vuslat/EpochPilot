@@ -58,6 +58,11 @@ UNUSED_BUNDLE_SUBSTRINGS = [
     "libcrypto-3-x64",
     "libssl-3-x64",
     "qpdf",
+    "Designer",
+    "Wayland",
+    "lupdate",
+    "qmlls",
+    "qmlformat",
 ]
 
 

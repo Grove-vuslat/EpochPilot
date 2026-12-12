@@ -16,15 +16,20 @@ def dir_size_mb(path: Path) -> float:
 
 
 def _largest_children(path: Path) -> list[tuple[str, float]]:
-    children: list[tuple[str, float]] = []
+    entries: list[tuple[str, float]] = []
     for child in path.iterdir():
         if child.is_dir():
-            size = dir_size_mb(child)
+            entries.append((child.name, dir_size_mb(child)))
+            for sub in child.iterdir():
+                label = f"{child.name}/{sub.name}"
+                if sub.is_dir():
+                    entries.append((label, dir_size_mb(sub)))
+                else:
+                    entries.append((label, sub.stat().st_size / MIB))
         else:
-            size = child.stat().st_size / MIB
-        children.append((child.name, size))
-    children.sort(key=lambda item: item[1], reverse=True)
-    return children[:TOP_N]
+            entries.append((child.name, child.stat().st_size / MIB))
+    entries.sort(key=lambda item: item[1], reverse=True)
+    return entries[:TOP_N]
 
 
 def assert_under(path: Path, limit_mb: float = DEFAULT_LIMIT_MB) -> None:
