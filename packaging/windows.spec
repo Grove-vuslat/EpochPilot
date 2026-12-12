@@ -7,7 +7,7 @@ from pathlib import Path
 SPEC_DIR = Path(SPECPATH).resolve()
 ROOT = SPEC_DIR.parent
 sys.path.insert(0, str(SPEC_DIR))
-from pyinstaller_common import ENTRY_REL, EXCLUDES, HIDDENIMPORTS  # noqa: E402
+from pyinstaller_common import ENTRY_REL, EXCLUDES, HIDDENIMPORTS, prune_toc  # noqa: E402
 
 a = Analysis(
     [str(ROOT / ENTRY_REL)],
@@ -21,6 +21,7 @@ a = Analysis(
     excludes=EXCLUDES,
     noarchive=False,
 )
+binaries, datas = prune_toc(a.binaries, a.datas)
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -42,8 +43,8 @@ exe = EXE(
 )
 coll = COLLECT(
     exe,
-    a.binaries,
-    a.datas,
+    binaries,
+    datas,
     strip=False,
     upx=False,
     upx_exclude=[],

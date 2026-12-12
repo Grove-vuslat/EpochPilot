@@ -40,6 +40,9 @@ jobs:
       - name: Build bundle
         shell: bash
         run: python -m PyInstaller --noconfirm ${{ matrix.spec }}
+      - name: Check bundle size
+        shell: bash
+        run: python packaging/check_bundle_size.py dist/TrainingController --limit 150
       - name: Smoke test bundle
         env:
           QT_QPA_PLATFORM: offscreen
